@@ -135,8 +135,13 @@ function TimerCard({ active, subjects, topics, onChanged }: {
 
   async function discard() {
     if (!active || !confirm('Kronometre kaydedilmeden iptal edilsin mi?')) return
-    await api.deleteSession(active.id)
-    await onChanged()
+    try {
+      await api.deleteSession(active.id)
+      setError(null)
+      await onChanged()
+    } catch (e) {
+      setError((e as Error).message)
+    }
   }
 
   return (

@@ -191,8 +191,12 @@ function EventModal({ state, onClose, onSaved }: { state: { open: boolean; date?
 
   async function remove() {
     if (!state.edit || !confirm('Etkinlik silinsin mi?')) return
-    await api.deleteEvent(state.edit.id)
-    onSaved()
+    try {
+      await api.deleteEvent(state.edit.id)
+      onSaved()
+    } catch (err) {
+      setError((err as Error).message)
+    }
   }
 
   return (
@@ -269,8 +273,12 @@ function MilestoneModal({ state, onClose, onSaved }: { state: { open: boolean; e
 
   async function remove() {
     if (!state.edit || !confirm('Kilometre taşı silinsin mi?')) return
-    await api.deleteMilestone(state.edit.id)
-    onSaved()
+    try {
+      await api.deleteMilestone(state.edit.id)
+      onSaved()
+    } catch (err) {
+      setError((err as Error).message)
+    }
   }
 
   return (
