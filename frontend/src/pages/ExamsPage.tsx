@@ -73,7 +73,7 @@ export default function ExamsPage() {
                 <NetTrendChart data={[...list].reverse().map((e) => ({ label: formatDate(e.examDate), tooltip: `${e.name} · ${formatDate(e.examDate)}`, net: Number(e.totalNet) }))} />
               )}
             </Card>
-            <Card title={prev ? 'Ders bazında: son deneme vs önceki' : 'Ders bazında net (son deneme)'}>
+            <Card title={prev ? 'Ders bazında: son deneme ve önceki' : 'Ders bazında net (son deneme)'}>
               <SubjectCompareChart data={compare} />
             </Card>
           </div>

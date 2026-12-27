@@ -7,7 +7,7 @@ import { IS_DEMO } from '../lib/demo'
 import { cx } from './ui'
 
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/', label: 'Genel Bakış', icon: LayoutDashboard, end: true },
   { to: '/subjects', label: 'Dersler & Konular', icon: BookOpen },
   { to: '/planner', label: 'Çalışma Planı', icon: CalendarDays },
   { to: '/sessions', label: 'Çalışma Oturumları', icon: Timer },

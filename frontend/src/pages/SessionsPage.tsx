@@ -52,7 +52,7 @@ export default function SessionsPage() {
 
   return (
     <>
-      <PageHeader title="Çalışma Oturumları" subtitle={`Son ${RANGE_DAYS} gün · Dashboard'daki tüm süreler bu kayıtlardan hesaplanır.`}
+      <PageHeader title="Çalışma Oturumları" subtitle={`Son ${RANGE_DAYS} gün · Genel Bakış'taki tüm süreler bu kayıtlardan hesaplanır.`}
         actions={<Button variant="secondary" onClick={() => setManualOpen(true)}><Plus size={16} /> Manuel kayıt</Button>} />
       <ErrorBanner message={error ?? sessions.error} />
 
