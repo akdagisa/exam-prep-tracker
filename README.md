@@ -79,13 +79,13 @@ Mimari: **modüler monolith** (package-by-feature). Ayrıntılar: [docs/02-syste
 | Phase 5 — Test genişletme | ⏳ |
 
 **Neler doğrulandı?**
-- 22 Aralık 2026, birden fazla hesap: `mvn test` **132 test, 0 atlanan**. V5 → V6 geçişi verisi olan veritabanında denendi: kayıtlar ve açık oturum korundu. Davet, kayıt, şifre yenileme ve hesap silme gerçek tarayıcıda (bilgisayar ve telefon boyutu) denendi.
-- 22 Aralık 2026: `mvn test` **121 test, 0 atlanan** (Testcontainers dahil). Sunucu paketi 0,1 işlemci ve 512 MB sınırıyla, telefon boyutunda gerçek tarayıcıda denendi (en yüksek bellek 228 MB). Bulut aracı, sertifika doğrulamalı bağlantıyla PostgreSQL 18'e karşı da denendi.
-- Giriş: V4 → V5 geçişi verisi olan veritabanında ve giriş/çıkış telefon boyutunda gerçek tarayıcıda denendi.
-- Aşağıdakiler 18 Aralık 2026 tarihlidir:
-- `mvnw test`: **87 test, 0 atlanan** (Testcontainers integration testleri dahil, Windows + Docker Desktop üzerinde) (unit + web katmanı); Testcontainers integration testi Docker olmayan ortamda atlanır.
-- Uygulama gerçek PostgreSQL 16'ya karşı çalıştırıldı: Flyway migration + Hibernate şema doğrulaması başarılı; **79 uçtan uca API kontrolü** geçti; V1 → V2 → V3 migration'ları verisi olan veritabanında veri kaybı olmadan uygulandı (çift kayıt engelleme, çakışma, kronometre, net snapshot'ı, görev taşıma, silme kısıtları, doğrulama mesajları).
-- Frontend: `tsc` + `vite build` temiz; tüm sayfalar açık/koyu temada görsel olarak kontrol edildi.
+- **Backend testleri:** 132 test (birim, web katmanı ve gerçek PostgreSQL ile çalışan Testcontainers testleri).
+- **Veritabanı geçişleri:** V1 → V3, V4 → V5 ve V5 → V6 geçişleri, içinde veri olan veritabanında kayıt kaybı olmadan denendi.
+- **Arayüz:** `tsc` ve `vite build` temiz; sayfalar açık ve koyu temada, giriş ve hesap işlemleri bilgisayar ve telefon boyutunda gerçek tarayıcıda denendi.
+- **Sunucu paketi:** 0,1 işlemci ve 512 MB sınırıyla denendi (en yüksek bellek 228 MB).
+- **Bulut aracı:** sertifika doğrulamalı bağlantıyla PostgreSQL 18'e karşı denendi.
+
+Tarihli gelişmeler: [CHANGELOG.md](CHANGELOG.md).
 
 ## Günlük kullanım (Windows)
 
@@ -139,8 +139,10 @@ npm run typecheck
 npm run build
 ```
 
-- **Unit testler** (Docker gerekmez): `NetCalculatorTest`, `WeekRangeTest`, `StudySessionServiceTest`, `StudyTaskServiceTest`, `DashboardServiceTest`.
-- **Integration testi** `ApiIntegrationTest`: gerçek bir PostgreSQL konteyneri açar, Flyway migration'ı çalıştırır ve uçtan uca API akışlarını test eder. Docker kapalıysa **atlanır** (başarısız sayılmaz). Bu yüzden Docker'ın açık olduğundan emin ol.
+Aynı testler ve arayüz derlemesi GitHub'a her kod gönderildiğinde kendiliğinden çalışır (`.github/workflows/test.yml`).
+
+- **Birim testleri** (Docker gerekmez): net hesabı, tekrar aralıkları, konu puanlama, raporlar, plan, oturumlar, yedek doğrulama, giriş denemesi sınırı ve yapay zekâ taslakları.
+- **Entegrasyon testleri** (Docker gerekir): `ApiIntegrationTest`, `AuthIntegrationTest`, `MultiUserIntegrationTest`, `CloudMigrationIntegrationTest`, `ServerProfileIntegrationTest`. Gerçek bir PostgreSQL konteyneri açar ve Flyway geçişlerini çalıştırır. Docker kapalıysa **atlanır** (başarısız sayılmaz); bu yüzden Docker'ın açık olduğundan emin ol.
 
 ## Elle test (Postman / curl)
 
