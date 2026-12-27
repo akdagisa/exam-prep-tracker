@@ -2,6 +2,11 @@
 
 Main steps of the project, by date. Details are in the commit history.
 
+## 2026-12-27
+- Error messages for timer cancel and calendar deletes that used to fail silently
+- Remaining English interface texts translated into Turkish
+- Backend tests and frontend build run on GitHub Actions for every push
+
 ## 2026-12-24
 - New general name, "Sınav Hazırlık Takip" (Exam Preparation Tracker); KPSS stays as the first supported exam
 - Public read-only demo, built and published with GitHub Actions
