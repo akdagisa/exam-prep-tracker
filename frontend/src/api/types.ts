@@ -414,4 +414,6 @@ export interface Plan {
   detailUntil: string
   nextWeeks: { start: string; minutes: number; reviews: number; topics: { id: number; name: string; subjectName: string; subjectColor: string }[] }[]
   toConfirm: ConfirmTopic[]
+  pausedOn: string | null
+  change: { date: string; lines: string[]; canUndo: boolean } | null
 }

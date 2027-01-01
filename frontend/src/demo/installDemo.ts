@@ -45,6 +45,7 @@ function handle(method: string, url: URL, body: string | null): Response {
       const canned = (data.coach as Record<string, Json>)[last]
       return json(canned ?? { reply: '[Demo yanıtı] Demoda yalnızca hazır soru önerileri yanıtlanır. Gerçek uygulamada koç bu soruyu verilerine bakarak yerel modelle cevaplar.', usedTools: [] })
     }
+    if (p === '/plan/refresh') return json({ changed: false })
     return readOnly()
   }
   switch (p) {

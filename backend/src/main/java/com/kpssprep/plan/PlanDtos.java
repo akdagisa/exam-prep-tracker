@@ -41,7 +41,15 @@ public final class PlanDtos {
     public record ConfirmTopic(long id, String name, String subjectName, String subjectColor, int studiedMinutes) {
     }
 
+    /** Son yenilemenin özeti. canUndo yalnızca aynı gün true olur. */
+    public record ChangeResponse(LocalDate date, List<String> lines, boolean canUndo) {
+    }
+
+    public record RefreshResult(boolean changed) {
+    }
+
     public record PlanResponse(PlanRequest settings, int finishedTopics, int totalTopics, Forecast forecast,
-                               LocalDate detailUntil, List<WeekResponse> nextWeeks, List<ConfirmTopic> toConfirm) {
+                               LocalDate detailUntil, List<WeekResponse> nextWeeks, List<ConfirmTopic> toConfirm,
+                               LocalDate pausedOn, ChangeResponse change) {
     }
 }

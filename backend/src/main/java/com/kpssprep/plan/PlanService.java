@@ -1,8 +1,11 @@
 package com.kpssprep.plan;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kpssprep.common.BusinessRuleException;
 import com.kpssprep.common.CurrentUserProvider;
 import com.kpssprep.common.NotFoundException;
+import com.kpssprep.plan.PlanDtos.ChangeResponse;
 import com.kpssprep.plan.PlanDtos.ConfirmTopic;
 import com.kpssprep.plan.PlanDtos.Forecast;
 import com.kpssprep.plan.PlanDtos.PlanRequest;
@@ -41,12 +44,17 @@ import java.util.stream.Collectors;
 public class PlanService {
 
     private static final int NEXT_WEEKS = 6;
+    private static final LocalDate EVER = LocalDate.of(2000, 1, 1);
+    private static final LocalDate FOREVER = LocalDate.of(9999, 1, 1);
 
     private final PlanStore store;
     private final SettingsService settings;
     private final CurrentUserProvider currentUser;
 
-    public PlanService(PlanStore store, SettingsService settings, CurrentUserProvider currentUser) {
+    private final ObjectMapper json;
+
+    public PlanService(PlanStore store, SettingsService settings, CurrentUserProvider currentUser, ObjectMapper json) {
+        this.json = json;
         this.store = store;
         this.settings = settings;
         this.currentUser = currentUser;
@@ -74,31 +82,127 @@ public class PlanService {
         StudyPlan p = toPlan(req, today);
         store.save(user, p);
         store.setExcluded(user, req.excludedTopicIds());
-        rebuild(user, p, today);
-        return respond(user, p, today);
+        StudyPlan saved = store.lock(user).orElseThrow();
+        if (!saved.paused()) {
+            renew(user, saved, today);
+            store.markRenewed(user, today, null); // ayarı kullanıcı değiştirdi: özet ve geri alma gerekmez
+        }
+        return respond(user, store.find(user).orElseThrow(), today);
+    }
+
+    /**
+     * Planı bugüne göre yeniler. Uygulama açılınca çağrılır; aynı gün ikinci kez çalışmaz (force hariç).
+     * Satır kilidi sayesinde iki sekme aynı anda açılsa da görevler çiftlenmez.
+     */
+    @Transactional
+    public boolean refresh(boolean force) {
+        long user = currentUser.userId();
+        LocalDate today = settings.today();
+        StudyPlan p = store.lock(user).orElse(null);
+        if (p == null || p.paused() || (!force && today.equals(p.renewedOn()))) return false;
+        PlanChange change = renew(user, p, today);
+        if (change.empty() && force && today.equals(p.renewedOn())) return false; // sabahki özet ve geri alma hakkı kalsın
+        store.markRenewed(user, today, change.empty() ? null : write(change));
+        return !change.empty();
+    }
+
+    /** Bugünkü yenilemeyi geri alır. Yarın plan yeniden hesaplanır. */
+    @Transactional
+    public PlanResponse undo() {
+        long user = currentUser.userId();
+        LocalDate today = settings.today();
+        StudyPlan p = requireLocked(user);
+        PlanChange c = read(p.lastChange());
+        if (c == null || !c.date().equals(today)) throw new BusinessRuleException("Yalnızca bugünkü yenileme geri alınabilir.");
+        store.deleteTasks(user, c.inserted());
+        c.removed().forEach(t -> store.insert(user, new Block(t.date(), t.topicId(), 0, t.type(), t.minutes())));
+        store.setStatus(user, c.missed(), "CARRIED_OVER", "PLANNED");
+        store.setStatus(user, c.done(), "DONE", "PLANNED");
+        store.markRenewed(user, today, null);
+        return respond(user, store.find(user).orElseThrow(), today);
+    }
+
+    /** Ara verme: yapılmamış plan görevleri kalkar, dönünce plan o günden yeniden dağıtılır. */
+    @Transactional
+    public PlanResponse pause() {
+        long user = currentUser.userId();
+        LocalDate today = settings.today();
+        if (!requireLocked(user).paused()) {
+            store.markWorkedAsDone(user, today, settings.zone());
+            store.setStatus(user, ids(store.replaceable(user, EVER, today.minusDays(1))), "PLANNED", "CARRIED_OVER");
+            store.deleteTasks(user, ids(store.replaceable(user, today, FOREVER)));
+            store.pause(user, today);
+        }
+        return respond(user, store.find(user).orElseThrow(), today);
+    }
+
+    @Transactional
+    public PlanResponse resume() {
+        long user = currentUser.userId();
+        LocalDate today = settings.today();
+        if (requireLocked(user).paused()) {
+            store.resume(user, today);
+            renew(user, store.find(user).orElseThrow(), today);
+            store.markRenewed(user, today, null);
+        }
+        return respond(user, store.find(user).orElseThrow(), today);
     }
 
     /** Planı ve yapılmamış plan görevlerini kaldırır; yapılanlar ve kullanıcının görevleri kalır. */
     @Transactional
     public void delete() {
         long user = currentUser.userId();
-        store.lock(user).orElseThrow(() -> new NotFoundException("Çalışma planı bulunamadı."));
-        store.deleteTasks(user, store.replaceable(user, LocalDate.of(2000, 1, 1), LocalDate.of(9999, 1, 1)).stream().map(TaskRow::id).toList());
+        requireLocked(user);
+        store.deleteTasks(user, ids(store.replaceable(user, EVER, FOREVER)));
         store.delete(user);
     }
 
     // ------------------------------------------------------------------ hesap
 
-    /** Gelecekteki plan görevlerini yeni hesaba eşitler. Değişmeyen görevin satırı yerinde kalır. */
-    private void rebuild(long user, StudyPlan p, LocalDate today) {
-        List<Block> wanted = new ArrayList<>(PlanEngine.run(input(user, p, today, null)).blocks());
-        List<Long> removed = new ArrayList<>();
-        for (TaskRow old : store.replaceable(user, today, LocalDate.of(9999, 1, 1))) {
-            if (!wanted.removeIf(b -> same(b, old))) removed.add(old.id());
+    /**
+     * 1) Günü geçen görevler kapatılır: o gün çalışıldıysa yapıldı, çalışılmadıysa taşındı olur (süre konunun kalanına döner).
+     * 2) Gelecekteki plan görevleri yeni hesaba eşitlenir; değişmeyen görevin satırı yerinde kalır.
+     */
+    private PlanChange renew(long user, StudyPlan p, LocalDate today) {
+        List<Long> done = store.markWorkedAsDone(user, today, settings.zone());
+        List<TaskRow> missed = store.replaceable(user, EVER, today.minusDays(1));
+        store.setStatus(user, ids(missed), "PLANNED", "CARRIED_OVER");
+
+        List<TaskRow> before = store.replaceable(user, today, FOREVER);
+        List<Block> added = new ArrayList<>(PlanEngine.run(input(user, p, today, null)).blocks());
+        List<TaskRow> removed = before.stream().filter(old -> !added.removeIf(b -> same(b, old))).toList();
+        store.deleteTasks(user, ids(removed));
+        List<Long> inserted = added.stream().map(b -> store.insert(user, b)).flatMap(Optional::stream).toList();
+
+        Map<Long, TopicRow> topics = store.topics(user, today, settings.zone()).stream().collect(Collectors.toMap(TopicRow::id, Function.identity()));
+        return new PlanChange(today, PlanSummary.lines(missed, before, removed, store.replaceable(user, today, FOREVER), topics, today),
+                ids(missed), done, removed, inserted);
+    }
+
+    private StudyPlan requireLocked(long user) {
+        return store.lock(user).orElseThrow(() -> new NotFoundException("Çalışma planı bulunamadı."));
+    }
+
+    private static List<Long> ids(List<TaskRow> tasks) {
+        return tasks.stream().map(TaskRow::id).toList();
+    }
+
+    private String write(PlanChange c) {
+        try {
+            return json.writeValueAsString(c);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
         }
-        store.deleteTasks(user, removed);
-        wanted.forEach(b -> store.insert(user, b));
-        store.markRenewed(user, today);
+    }
+
+    /** Okunamayan eski bir özet planı durdurmamalı: yok sayılır. */
+    private PlanChange read(String text) {
+        if (text == null) return null;
+        try {
+            return json.readValue(text, PlanChange.class);
+        } catch (JsonProcessingException e) {
+            return null;
+        }
     }
 
     private static boolean same(Block b, TaskRow t) {
@@ -111,7 +215,7 @@ public class PlanService {
         List<Review> reviews = new ArrayList<>();
         Map<Long, Integer> finished = new HashMap<>();
         Map<Long, Integer> total = new HashMap<>();
-        for (TopicRow t : store.topics(user, today)) {
+        for (TopicRow t : store.topics(user, today, settings.zone())) {
             if (excluded == null ? !t.inPlan() : excluded.contains(t.id())) continue;
             total.merge(t.subjectId(), 1, Integer::sum);
             if (t.finished()) {
@@ -144,7 +248,8 @@ public class PlanService {
     // ------------------------------------------------------------------ cevap
 
     private PlanResponse respond(long user, StudyPlan p, LocalDate today) {
-        List<TopicRow> all = store.topics(user, today);
+        PlanChange change = read(p.lastChange());
+        List<TopicRow> all = store.topics(user, today, settings.zone());
         List<TopicRow> inPlan = all.stream().filter(TopicRow::inPlan).toList();
         Map<Long, TopicRow> byId = all.stream().collect(Collectors.toMap(TopicRow::id, Function.identity()));
         Input in = input(user, p, today, null);
@@ -160,7 +265,8 @@ public class PlanService {
                                 .map(t -> new TopicRef(t.id(), t.name(), t.subjectName(), t.subjectColor())).toList()))
                         .toList(),
                 inPlan.stream().filter(t -> !t.finished() && need(p, t) - t.studied() < PlanEngine.MIN_BLOCK)
-                        .map(t -> new ConfirmTopic(t.id(), t.name(), t.subjectName(), t.subjectColor(), t.studied())).toList());
+                        .map(t -> new ConfirmTopic(t.id(), t.name(), t.subjectName(), t.subjectColor(), t.studied())).toList(),
+                p.pausedOn(), change == null ? null : new ChangeResponse(change.date(), change.lines(), change.date().equals(today)));
     }
 
     private static Forecast forecast(StudyPlan p, Input in, Result r) {
@@ -179,6 +285,6 @@ public class PlanService {
         }
         if (r.dayMinutes().stream().allMatch(m -> m == 0)) throw new BusinessRuleException("En az bir güne çalışma süresi yazmalısın.");
         return new StudyPlan(r.startDate(), r.targetDate(), StudyPlan.join(r.dayMinutes()), r.highMinutes(), r.mediumMinutes(),
-                r.lowMinutes(), r.reviewMinutes());
+                r.lowMinutes(), r.reviewMinutes(), null, null, null, null);
     }
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookCheck, CalendarClock, Check, Clock, Flag, Play, RotateCcw, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { api } from '../api/client'
-import { notifyTimerChanged, useAsync } from '../lib/hooks'
+import { notifyTimerChanged, useAsync, usePlanChanged } from '../lib/hooks'
 import { CATEGORY_COLOR, daysLabel, formatDate, formatHours, formatMinutes, formatNet, newRequestId, STUDY_TYPE_LABEL, weekdayShort } from '../lib/format'
 import type { EventCategory, Task } from '../api/types'
 import { VerificationBadge } from '../components/CalendarBadges'
@@ -14,6 +14,7 @@ import { DailyQuoteCard } from '../components/DailyQuoteCard'
 
 export default function DashboardPage() {
   const { data: d, error, loading, reload } = useAsync(api.dashboard)
+  usePlanChanged(reload)
 
   if (loading && !d) return <Loading />
   if (error) return <ErrorBanner message={error} />

@@ -303,4 +303,42 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/tasks").param("from", "2027-02-01").param("to", "2027-03-31"))
                 .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].autoPlanned").value(false));
     }
+
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    void studyPlan_movesMissedDays_oncePerDay_andCanBeUndoneAndPaused() throws Exception {
+        long subject = idOf(postJson("/api/subjects", """
+                {"name":"Yenileme Dersi"}""").andExpect(status().isCreated()));
+        postJson("/api/subjects/" + subject + "/topics", """
+                {"name":"Yenileme Konusu"}""").andExpect(status().isCreated());
+        putJson("/api/plan", """
+                {"startDate":"2026-12-18","targetDate":"2028-06-30","dayMinutes":[60,60,60,60,60,60,60],
+                 "highMinutes":240,"mediumMinutes":150,"lowMinutes":90,"reviewMinutes":30,"excludedTopicIds":[]}""")
+                .andExpect(status().isOk());
+        postJson("/api/plan/refresh", "{}").andExpect(jsonPath("$.changed").value(false)); // bugün zaten hesaplandı
+
+        // Bir gün geçmiş gibi: planın görevleri ve son yenileme bir gün geriye alınır.
+        jdbc.update("update study_task set task_date = task_date - 1 where auto_planned");
+        jdbc.update("update study_plan set renewed_on = renewed_on - 1");
+        postJson("/api/plan/refresh", "{}").andExpect(jsonPath("$.changed").value(true));
+        postJson("/api/plan/refresh", "{}").andExpect(jsonPath("$.changed").value(false));
+        mvc.perform(get("/api/plan")).andExpect(jsonPath("$.change.canUndo").value(true)).andExpect(jsonPath("$.change.lines").isNotEmpty());
+        assertThat(jdbc.queryForObject("select count(*) from study_task where auto_planned and status = 'CARRIED_OVER' and task_date = '2026-12-17'",
+                Integer.class)).isPositive();
+
+        postJson("/api/plan/undo", "{}").andExpect(status().isOk()).andExpect(jsonPath("$.change").isEmpty());
+        assertThat(jdbc.queryForObject("select count(*) from study_task where auto_planned and status = 'CARRIED_OVER'", Integer.class)).isZero();
+        postJson("/api/plan/undo", "{}").andExpect(status().isBadRequest());
+
+        postJson("/api/plan/pause", "{}").andExpect(jsonPath("$.pausedOn").value("2026-12-18"));
+        assertThat(jdbc.queryForObject("select count(*) from study_task where auto_planned and status = 'PLANNED'", Integer.class)).isZero();
+        postJson("/api/plan/refresh?force=true", "{}").andExpect(jsonPath("$.changed").value(false));
+        postJson("/api/plan/resume", "{}").andExpect(jsonPath("$.pausedOn").isEmpty());
+        assertThat(jdbc.queryForObject("select count(*) from study_task where auto_planned and status = 'PLANNED'", Integer.class)).isPositive();
+
+        mvc.perform(delete("/api/plan")).andExpect(status().isNoContent());
+        jdbc.update("delete from study_task where auto_planned"); // taşınmış kopyalar diğer testlere karışmasın
+    }
 }

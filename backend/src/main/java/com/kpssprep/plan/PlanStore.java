@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -21,6 +22,11 @@ class PlanStore {
     /** Planın serbestçe değiştirebileceği görev: kendisi eklemiş, yapılmamış ve hiç çalışma kaydı bağlanmamış. */
     private static final String REPLACEABLE = """
             k.auto_planned and k.status = 'PLANNED' and not exists (select 1 from study_session x where x.task_id = k.id)""";
+
+    /** Görevin gününde o konuya ait tamamlanmış çalışma var mı? (Göreve bağlanmamış olsa da sayılır.) */
+    private static final String WORKED = """
+            exists (select 1 from study_session x where x.status = 'COMPLETED' and (x.task_id = k.id
+                or (x.user_id = k.user_id and x.topic_id = k.topic_id and (x.started_at at time zone :tz)::date = k.task_date)))""";
 
     /** studied: çalışılan dakika + kayıtsız "yapıldı" görevleri + kullanıcının ileriye koyduğu görevler. */
     record TopicRow(long id, String name, long subjectId, String subjectName, String subjectColor, String status,
@@ -69,7 +75,7 @@ class PlanStore {
                 """).param("ex", excluded.toArray(Long[]::new)).param("u", user).update();
     }
 
-    List<TopicRow> topics(long user, LocalDate today) {
+    List<TopicRow> topics(long user, LocalDate today, ZoneId zone) {
         return jdbc.sql("""
                 select t.id, t.name, s.id as subject_id, s.name as subject_name, s.color as subject_color, t.status, t.priority,
                        t.estimated_minutes, t.next_review_on, t.review_stage, t.in_plan,
@@ -77,7 +83,7 @@ class PlanStore {
                                    and x.study_type in ('LEARNING', 'PRACTICE')), 0)
                      + coalesce((select sum(k.planned_minutes) from study_task k where k.topic_id = t.id and k.status = 'DONE'
                                    and k.study_type in ('LEARNING', 'PRACTICE')
-                                   and not exists (select 1 from study_session x where x.task_id = k.id)), 0) as studied,
+                                   and not (%2$s)), 0) as studied,
                        coalesce((select sum(k.planned_minutes) from study_task k where k.topic_id = t.id and k.status = 'PLANNED'
                                    and k.task_date >= :today and k.study_type in ('LEARNING', 'PRACTICE')
                                    and not exists (select 1 from study_session x where x.task_id = k.id)
@@ -87,7 +93,7 @@ class PlanStore {
                 from topic t join subject s on s.id = t.subject_id
                 where s.user_id = :u
                 order by s.sort_order, s.name, t.sort_order, t.id
-                """.formatted(REPLACEABLE)).param("u", user).param("today", today).query(TopicRow.class).list();
+                """.formatted(REPLACEABLE, WORKED)).param("u", user).param("today", today).param("tz", zone.getId()).query(TopicRow.class).list();
     }
 
     /** Bugünden itibaren planın dokunamayacağı görevlerin gün başına dakikası (yapılan ve atlananlar dahil). */
@@ -110,14 +116,15 @@ class PlanStore {
                 """.formatted(REPLACEABLE)).param("u", user).param("from", from).param("to", to).query(TaskRow.class).list();
     }
 
-    long insert(long user, PlanEngine.Block b) {
+    /** Konu bu arada silinmişse hiçbir şey eklenmez. */
+    Optional<Long> insert(long user, PlanEngine.Block b) {
         return jdbc.sql("""
                 insert into study_task (user_id, subject_id, topic_id, task_date, planned_minutes, study_type, status, auto_planned)
                 select s.user_id, s.id, t.id, :d, :m, :type, 'PLANNED', true
                 from topic t join subject s on s.id = t.subject_id where t.id = :t and s.user_id = :u
                 returning id
                 """).param("d", b.date()).param("m", b.minutes()).param("type", b.type().name()).param("t", b.topicId()).param("u", user)
-                .query(Long.class).single();
+                .query(Long.class).optional();
     }
 
     void deleteTasks(long user, Collection<Long> ids) {
@@ -126,7 +133,32 @@ class PlanStore {
                 .paramSource(new MapSqlParameterSource("u", user).addValue("ids", ids)).update();
     }
 
-    void markRenewed(long user, LocalDate today) {
-        jdbc.sql("update study_plan set renewed_on = :d where user_id = :u").param("d", today).param("u", user).update();
+    /** Günü geçmiş ama o gün konusu çalışılmış plan görevleri yapıldı sayılır. */
+    List<Long> markWorkedAsDone(long user, LocalDate today, ZoneId zone) {
+        return jdbc.sql("""
+                update study_task k set status = 'DONE', updated_at = now()
+                where k.user_id = :u and k.auto_planned and k.status = 'PLANNED' and k.task_date < :today and %s returning k.id
+                """.formatted(WORKED)).param("u", user).param("today", today).param("tz", zone.getId()).query(Long.class).list();
+    }
+
+    void setStatus(long user, Collection<Long> ids, String from, String to) {
+        if (ids.isEmpty()) return;
+        jdbc.sql("""
+                update study_task set status = :to, updated_at = now()
+                where user_id = :u and id in (:ids) and auto_planned and status = :from
+                """).param("to", to).param("u", user).param("ids", ids).param("from", from).update();
+    }
+
+    void markRenewed(long user, LocalDate today, String change) {
+        jdbc.sql("update study_plan set renewed_on = :d, last_change = :c where user_id = :u")
+                .param("d", today).param("c", change).param("u", user).update();
+    }
+
+    void pause(long user, LocalDate today) {
+        jdbc.sql("update study_plan set paused_on = :d, last_change = null where user_id = :u").param("d", today).param("u", user).update();
+    }
+
+    void resume(long user, LocalDate today) {
+        jdbc.sql("update study_plan set paused_on = null, resumed_on = :d where user_id = :u").param("d", today).param("u", user).update();
     }
 }

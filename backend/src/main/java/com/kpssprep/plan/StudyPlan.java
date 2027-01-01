@@ -7,7 +7,11 @@ import java.util.stream.Collectors;
 
 /** study_plan satırı. Kullanıcı başına en fazla bir plan vardır. */
 record StudyPlan(LocalDate startDate, LocalDate targetDate, String dayMinutes, int highMinutes, int mediumMinutes,
-                 int lowMinutes, int reviewMinutes) {
+                 int lowMinutes, int reviewMinutes, LocalDate pausedOn, LocalDate resumedOn, LocalDate renewedOn, String lastChange) {
+
+    boolean paused() {
+        return pausedOn != null;
+    }
 
     static String join(List<Integer> minutes) {
         return minutes.stream().map(String::valueOf).collect(Collectors.joining(","));

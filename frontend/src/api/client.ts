@@ -135,6 +135,10 @@ export const api = {
   previewPlan: (s: PlanSettings) => post<PlanForecast>('/plan/preview', s),
   savePlan: (s: PlanSettings) => put<Plan>('/plan', s),
   deletePlan: () => del('/plan'),
+  refreshPlan: (force = false) => post<{ changed: boolean }>(`/plan/refresh${force ? '?force=true' : ''}`, {}),
+  undoPlan: () => post<Plan>('/plan/undo', {}),
+  pausePlan: () => post<Plan>('/plan/pause', {}),
+  resumePlan: () => post<Plan>('/plan/resume', {}),
 
   sessions: (from: string, to: string) =>
     get<Session[]>(`/sessions?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),

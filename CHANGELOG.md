@@ -15,6 +15,7 @@ Main steps of the project, by date. Details are in the commit history.
 - Review sessions move the topic's review calendar forward
 - Separate nets for the two exam sections (GY/GK) and optional target nets (Flyway V7, backup format 3)
 - Study roadmap: spreads topics over the weeks up to a target date, turns the next two weeks into tasks and forecasts the rest (Flyway V8, backup format 4)
+- The roadmap renews itself once a day: missed days, early finishes and hard reviews are rescheduled, with a summary, undo and pause
 
 ## 2026-12-27
 - Error messages for timer cancel and calendar deletes that used to fail silently

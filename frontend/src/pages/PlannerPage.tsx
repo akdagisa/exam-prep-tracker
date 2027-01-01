@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Pencil, Play, Plus, SkipForward, Trash2, Undo2 } from 'lucide-react'
 import { api } from '../api/client'
@@ -27,6 +27,8 @@ export default function PlannerPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
+  const { reload: reloadTasks } = tasks, { reload: reloadTopics } = topics
+  const reloadAll = useCallback(() => Promise.all([reloadTasks(), reloadTopics()]), [reloadTasks, reloadTopics])
   const today = toISODate(new Date())
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => toISODate(addDays(weekStart, i))), [weekStart])
@@ -67,7 +69,7 @@ export default function PlannerPage() {
       <ErrorBanner message={error ?? tasks.error} />
       {notice && <div role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{notice}</div>}
 
-      {topics.data && <RoadmapCard topics={topics.data} onChanged={() => Promise.all([tasks.reload(), topics.reload()])} />}
+      {topics.data && <RoadmapCard topics={topics.data} onChanged={reloadAll} />}
 
       {tasks.loading && !tasks.data ? <Loading /> : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">

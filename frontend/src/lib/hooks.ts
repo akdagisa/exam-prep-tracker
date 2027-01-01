@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { api } from '../api/client'
+import { toISODate } from './format'
 
 /** Basit veri yükleme hook'u: { data, error, loading, reload }. */
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -85,5 +87,32 @@ export function useTimerChanged(fn: () => void) {
       window.removeEventListener(TIMER_EVENT, fn)
       document.removeEventListener('visibilitychange', onVisible)
     }
+  }, [fn])
+}
+
+const PLAN_EVENT = 'kpss-plan'
+/**
+ * Plan her gün, uygulama ilk açıldığında bir kez yenilenir (günde bir kez kuralını sunucu uygular).
+ * Sekme gece boyunca açık kaldıysa ertesi gün sekmeye dönünce de denenir.
+ */
+export function useDailyPlanRefresh() {
+  useEffect(() => {
+    let doneOn = ''
+    const run = () => {
+      const today = toISODate(new Date())
+      if (document.visibilityState !== 'visible' || doneOn === today) return
+      doneOn = today
+      api.refreshPlan().then((r) => { if (r.changed) window.dispatchEvent(new Event(PLAN_EVENT)) })
+        .catch(() => { doneOn = '' }) // bağlantı yoksa sekmeye dönünce yeniden denenir
+    }
+    run()
+    document.addEventListener('visibilitychange', run)
+    return () => document.removeEventListener('visibilitychange', run)
+  }, [])
+}
+export function usePlanChanged(fn: () => void) {
+  useEffect(() => {
+    window.addEventListener(PLAN_EVENT, fn)
+    return () => window.removeEventListener(PLAN_EVENT, fn)
   }, [fn])
 }

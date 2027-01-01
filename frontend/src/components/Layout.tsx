@@ -2,7 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { Bot, BookOpen, CalendarDays, CalendarRange, FileBarChart, ClipboardList, LayoutDashboard, Lightbulb, Menu, Moon, Palette, Settings, Sun, Timer } from 'lucide-react'
 import logoUrl from '../assets/logo.svg'
 import { useState } from 'react'
-import { THEME_LABEL, useTheme } from '../lib/hooks'
+import { THEME_LABEL, useDailyPlanRefresh, useTheme } from '../lib/hooks'
 import { IS_DEMO } from '../lib/demo'
 import { ActiveTimerBar } from './ActiveTimerBar'
 import { cx } from './ui'
@@ -21,6 +21,7 @@ const NAV = [
 ]
 
 export default function Layout() {
+  useDailyPlanRefresh()
   const { mode, cycle } = useTheme()
   const ThemeIcon = mode === 'dark' ? Moon : mode === 'soft' ? Palette : Sun
   const [open, setOpen] = useState(false)

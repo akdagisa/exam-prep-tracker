@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Map as MapIcon, Pencil } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Map as MapIcon, Pause, Pencil, Play, RefreshCw, Undo2 } from 'lucide-react'
 import { api } from '../api/client'
 import type { ConfirmTopic, Plan, PlanForecast, PlanSettings, Topic } from '../api/types'
 import { addDays, formatDate, formatMinutes, parseISODate, startOfWeek, toISODate } from '../lib/format'
-import { useAsync } from '../lib/hooks'
+import { useAsync, usePlanChanged } from '../lib/hooks'
 import { Badge, Button, Card, ErrorBanner, Field, Modal, ProgressBar } from './ui'
 import { SubjectDot } from './StatusBadges'
 
@@ -15,8 +15,9 @@ export function RoadmapCard({ topics, onChanged }: { topics: Topic[]; onChanged:
   const { data: plan, error, loading, reload } = useAsync(api.plan)
   const [editing, setEditing] = useState(false)
 
+  const changed = useCallback(async () => { await Promise.all([reload(), onChanged()]) }, [reload, onChanged])
+  usePlanChanged(changed)
   if (loading && !plan) return null
-  const changed = async () => { await Promise.all([reload(), onChanged()]) }
 
   return (
     <div className="mb-4">
@@ -41,9 +42,51 @@ export function RoadmapCard({ topics, onChanged }: { topics: Topic[]; onChanged:
 
 function Roadmap({ plan, topics, onEdit, onChanged }: { plan: Plan; topics: Topic[]; onEdit: () => void; onChanged: () => Promise<void> }) {
   const waiting = plan.settings.startDate > toISODate(new Date())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [upToDate, setUpToDate] = useState(false)
+
+  async function act(fn: () => Promise<unknown>) {
+    setBusy(true)
+    setUpToDate(false)
+    try {
+      await fn()
+      setError(null)
+      await onChanged()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
-    <Card title={<span className="inline-flex items-center gap-1.5"><MapIcon size={14} /> Yol haritası</span>}
-      action={<Button variant="secondary" size="sm" onClick={onEdit}><Pencil size={13} /> Planı düzenle</Button>}>
+    <Card>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200"><MapIcon size={14} /> Yol haritası</h2>
+        <div className="flex flex-wrap gap-2">
+          {!plan.pausedOn && <Button variant="secondary" size="sm" disabled={busy} onClick={() => act(async () => { const r = await api.refreshPlan(true); setUpToDate(!r.changed) })}><RefreshCw size={13} /> Şimdi yenile</Button>}
+          {!plan.pausedOn && <Button variant="secondary" size="sm" disabled={busy} onClick={() => act(api.pausePlan)}><Pause size={13} /> Duraklat</Button>}
+          <Button variant="secondary" size="sm" onClick={onEdit}><Pencil size={13} /> Planı düzenle</Button>
+        </div>
+      </div>
+      <ErrorBanner message={error} />
+      {upToDate && <p role="status" className="mb-3 text-sm text-slate-500">Plan güncel, değişen bir şey yok.</p>}
+      {plan.pausedOn && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50/60 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
+          <span>Plan {formatDate(plan.pausedOn, LONG)} gününden beri duraklatıldı. Devam ettiğinde kalan konular o günden itibaren dağıtılır.</span>
+          <Button size="sm" disabled={busy} onClick={() => act(api.resumePlan)}><Play size={13} /> Devam et</Button>
+        </div>
+      )}
+      {plan.change && (
+        <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50/60 p-3 text-sm dark:border-blue-900 dark:bg-blue-950/30">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium">Plan yenilendi · {formatDate(plan.change.date)}</span>
+            {plan.change.canUndo && <Button size="sm" variant="secondary" disabled={busy} title="Yarın plan yeniden hesaplanır" onClick={() => act(api.undoPlan)}><Undo2 size={13} /> Geri al</Button>}
+          </div>
+          <ul className="mt-1.5 list-disc pl-5 text-slate-600 dark:text-slate-300">{plan.change.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
           <div className="text-xs text-slate-500">Biten konu</div>
@@ -71,7 +114,7 @@ function Roadmap({ plan, topics, onEdit, onChanged }: { plan: Plan; topics: Topi
         </div>
       )}
 
-      {plan.nextWeeks.length > 0 && (
+      {!plan.pausedOn && plan.nextWeeks.length > 0 && (
         <details className="mt-4">
           <summary className="cursor-pointer text-sm font-medium">Sonraki haftalar (tahmin)</summary>
           <ul className="mt-1 divide-y divide-slate-100 dark:divide-slate-800">
