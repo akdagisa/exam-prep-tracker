@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -135,7 +136,13 @@ class ApiIntegrationTest {
         postJson("/api/quotes", """
                 {"category":"SOZ","text":"  ","source":""}""").andExpect(status().isBadRequest());
 
-        mvc.perform(delete("/api/quotes/1")).andExpect(status().isBadRequest());   // hazır söz silinmez
+        // Numara sabit varsayılmaz: yedekten geri yükleme sözlere yeni numara verir.
+        Long builtinId = null;
+        for (JsonNode q : json.readTree(mvc.perform(get("/api/quotes")).andReturn().getResponse().getContentAsString())) {
+            if (q.get("builtin").asBoolean()) builtinId = q.get("id").asLong();
+        }
+        assertThat(builtinId).isNotNull();
+        mvc.perform(delete("/api/quotes/" + builtinId)).andExpect(status().isBadRequest());   // hazır söz silinmez
     }
 
     @Test
