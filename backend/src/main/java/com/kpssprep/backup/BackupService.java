@@ -65,12 +65,14 @@ public class BackupService {
         var p = new MapSqlParameterSource("u", currentUser.userId());
 
         Settings settings = jdbc.queryForObject(
-                "select target_exam_year, weekly_goal_minutes, timezone, quote_categories from user_settings where user_id = :u", p,
-                (rs, i) -> new Settings(rs.getInt(1), rs.getInt(2), rs.getString(3), rs.getString(4)));
+                "select target_exam_year, weekly_goal_minutes, timezone, quote_categories, target_net_gy, target_net_gk from user_settings where user_id = :u", p,
+                (rs, i) -> new Settings(rs.getInt(1), rs.getInt(2), rs.getString(3), rs.getString(4),
+                        rs.getBigDecimal(5), rs.getBigDecimal(6)));
 
         List<Subject> subjects = jdbc.query(
-                "select id, name, color, sort_order from subject where user_id = :u order by id", p,
-                (rs, i) -> new Subject(rs.getLong("id"), rs.getString("name"), rs.getString("color"), rs.getInt("sort_order")));
+                "select id, name, color, sort_order, section from subject where user_id = :u order by id", p,
+                (rs, i) -> new Subject(rs.getLong("id"), rs.getString("name"), rs.getString("color"), rs.getInt("sort_order"),
+                        rs.getString("section")));
 
         List<Topic> topics = jdbc.query("""
                 select t.* from topic t join subject s on s.id = t.subject_id where s.user_id = :u order by t.id
@@ -156,6 +158,13 @@ public class BackupService {
         long u = currentUser.userId();
         var p = new MapSqlParameterSource("u", u);
 
+        // Sürüm 3'ten eski yedeklerde bölüm bilgisi yok: silmeden önce aynı adlı derslerin bölümü not edilir.
+        Map<String, String> currentSections = new HashMap<>();
+        if (f.formatVersion() < 3) {
+            jdbc.query("select name, section from subject where user_id = :u", p,
+                    rs -> { currentSections.put(rs.getString("name"), rs.getString("section")); });
+        }
+
         // --- mevcut veriyi sil (bağımlılık sırasına göre; diğerleri CASCADE ile gider)
         for (String sql : List.of(
                 "delete from study_session where user_id = :u",
@@ -174,6 +183,10 @@ public class BackupService {
                 where user_id = :u
                 """, new MapSqlParameterSource(p.getValues()).addValue("y", s.targetExamYear())
                 .addValue("g", s.weeklyGoalMinutes()).addValue("tz", s.timezone()));
+        if (f.formatVersion() >= 3) {
+            jdbc.update("update user_settings set target_net_gy = :gy, target_net_gk = :gk where user_id = :u",
+                    new MapSqlParameterSource(p.getValues()).addValue("gy", s.targetNetGy()).addValue("gk", s.targetNetGk()));
+        }
         if (s.quoteCategories() != null) {   // sürüm 1 yedeklerinde yok: mevcut ayar kalır
             jdbc.update("update user_settings set quote_categories = :c where user_id = :u",
                     new MapSqlParameterSource(p.getValues()).addValue("c", s.quoteCategories()));
@@ -182,8 +195,9 @@ public class BackupService {
         Map<Long, Long> subjectIds = new HashMap<>();
         for (Subject x : f.subjects()) {
             subjectIds.put(x.id(), insert("""
-                    insert into subject (user_id, name, color, sort_order) values (:u, :name, :color, :sort)
-                    """, params(u).addValue("name", x.name()).addValue("color", x.color()).addValue("sort", x.sortOrder())));
+                    insert into subject (user_id, name, color, sort_order, section) values (:u, :name, :color, :sort, :section)
+                    """, params(u).addValue("name", x.name()).addValue("color", x.color()).addValue("sort", x.sortOrder())
+                    .addValue("section", f.formatVersion() < 3 ? currentSections.get(x.name()) : x.section())));
         }
 
         Map<Long, Long> topicIds = new HashMap<>();

@@ -17,13 +17,19 @@ public final class AnalysisDtos {
     ) {
     }
 
+    /** Çalışma verisi gerektirmeyen "sırada ne var" önerisi. */
+    public record NextTopic(Long topicId, String topicName, Long subjectId, String subjectName, String subjectColor,
+                            String status, String reason) {
+    }
+
     public record WeakTopicReport(
             LocalDate generatedFor,
             int examsConsidered,
             int topicsAnalyzed,
             List<Recommendation> recommendations,
             /** Kullanıcıya gösterilecek genel uyarılar (ör. hiç deneme yok). */
-            List<String> limitations
+            List<String> limitations,
+            List<NextTopic> nextTopics
     ) {
     }
 }

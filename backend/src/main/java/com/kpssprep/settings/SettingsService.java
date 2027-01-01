@@ -41,6 +41,8 @@ public class SettingsService {
         s.setTargetExamYear(req.targetExamYear());
         s.setWeeklyGoalMinutes(req.weeklyGoalMinutes());
         s.setTimezone(req.timezone());
+        s.setTargetNetGy(req.targetNetGy());
+        s.setTargetNetGk(req.targetNetGk());
         return toResponse(s);
     }
 
@@ -63,6 +65,7 @@ public class SettingsService {
     }
 
     private static SettingsResponse toResponse(UserSettings s) {
-        return new SettingsResponse(s.getTargetExamYear(), s.getWeeklyGoalMinutes(), s.getTimezone());
+        return new SettingsResponse(s.getTargetExamYear(), s.getWeeklyGoalMinutes(), s.getTimezone(),
+                s.getTargetNetGy(), s.getTargetNetGk());
     }
 }

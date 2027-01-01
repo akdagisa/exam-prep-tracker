@@ -15,7 +15,7 @@ export default function SettingsPage() {
   const types = useAsync(api.examTypes)
   const auth = useAsync(() => (IS_DEMO ? Promise.resolve(undefined) : api.authStatus()))
   const { mode, setMode } = useTheme()
-  const [form, setForm] = useState({ year: '', hours: '', timezone: '' })
+  const [form, setForm] = useState({ year: '', hours: '', timezone: '', gy: '', gk: '' })
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [typeModal, setTypeModal] = useState<{ open: boolean; edit?: ExamType }>({ open: false })
@@ -25,6 +25,8 @@ export default function SettingsPage() {
       year: String(settings.data.targetExamYear),
       hours: String(settings.data.weeklyGoalMinutes / 60),
       timezone: settings.data.timezone,
+      gy: settings.data.targetNetGy != null ? String(settings.data.targetNetGy) : '',
+      gk: settings.data.targetNetGk != null ? String(settings.data.targetNetGk) : '',
     })
   }, [settings.data])
 
@@ -35,6 +37,8 @@ export default function SettingsPage() {
         targetExamYear: Number(form.year),
         weeklyGoalMinutes: Math.round(Number(form.hours) * 60),
         timezone: form.timezone,
+        targetNetGy: numOrNull(form.gy),
+        targetNetGk: numOrNull(form.gk),
       })
       settings.setData(s)
       setError(null)
@@ -68,6 +72,10 @@ export default function SettingsPage() {
             <Field label="Haftalık çalışma hedefi (saat)" hint="Örn. 5–7 saat ile başlayıp zamanla artırabilirsin.">
               <input type="number" min={0.5} max={168} step={0.5} value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} required />
             </Field>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Genel Yetenek hedef neti" hint="Boş bırakabilirsin."><input type="number" min={0} max={200} step={0.25} value={form.gy} onChange={(e) => setForm({ ...form, gy: e.target.value })} /></Field>
+              <Field label="Genel Kültür hedef neti" hint="Denemeler'de hedefe kalan net görünür."><input type="number" min={0} max={200} step={0.25} value={form.gk} onChange={(e) => setForm({ ...form, gk: e.target.value })} /></Field>
+            </div>
             <Field label="Saat dilimi" hint="Gün ve hafta hesapları bu saat dilimine göre yapılır.">
               <input value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} required />
             </Field>

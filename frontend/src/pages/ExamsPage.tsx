@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Info, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api } from '../api/client'
-import type { ExamType, MockExam, MockExamInput, Subject, Topic } from '../api/types'
+import type { ExamSection, ExamType, MockExam, MockExamInput, Settings, Subject, Topic } from '../api/types'
 import { useAsync } from '../lib/hooks'
-import { formatDate, formatNet, toISODate } from '../lib/format'
-import { Badge, Button, Card, EmptyState, ErrorBanner, Field, Loading, Modal, PageHeader } from '../components/ui'
+import { formatDate, formatNet, SECTION_LABEL, toISODate } from '../lib/format'
+import { Badge, Button, Card, EmptyState, ErrorBanner, Field, Loading, Modal, PageHeader, ProgressBar } from '../components/ui'
 import { NetTrendChart, SubjectCompareChart } from '../components/charts'
 import { SubjectDot } from '../components/StatusBadges'
 
@@ -16,6 +17,7 @@ export default function ExamsPage() {
   const subjects = useAsync(api.subjects)
   const topics = useAsync(() => api.topics())
   const types = useAsync(api.examTypes)
+  const settings = useAsync(api.settings)
   const [modal, setModal] = useState<{ open: boolean; edit?: MockExam }>({ open: false })
   const [error, setError] = useState<string | null>(null)
 
@@ -69,6 +71,7 @@ export default function ExamsPage() {
 
       {exams.loading && !exams.data ? <Loading /> : list.length > 0 && (
         <>
+          <SectionGoalCard exams={list} settings={settings.data} />
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card title={`Toplam net gelişimi · ${last.examTypeName}`}>
               {sameType.length < 2 ? <EmptyState title="Grafik için aynı türde en az 2 deneme gerekli" /> : (
@@ -96,6 +99,8 @@ export default function ExamsPage() {
                     <th className="px-2 py-2 font-medium">Tarih</th>
                     <th className="px-2 py-2 font-medium">Tür</th>
                     <th className="px-2 py-2 text-right font-medium">D / Y / B</th>
+                    <th className="px-2 py-2 text-right font-medium" title="Genel Yetenek neti">GY</th>
+                    <th className="px-2 py-2 text-right font-medium" title="Genel Kültür neti">GK</th>
                     <th className="px-2 py-2 text-right font-medium">Net</th>
                     <th className="px-2 py-2 text-right font-medium">Değişim</th>
                     <th className="px-2 py-2 font-medium">Eksik konular</th>
@@ -112,6 +117,8 @@ export default function ExamsPage() {
                         <td className="px-2 py-2.5 text-slate-500">{formatDate(e.examDate, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
                         <td className="px-2 py-2.5 text-xs text-slate-500">{e.examTypeName}</td>
                         <td className="px-2 py-2.5 text-right tabular-nums">{e.totalCorrect} / {e.totalWrong} / {e.totalBlank}</td>
+                        <td className="px-2 py-2.5 text-right tabular-nums">{formatNet(e.gyNet)}</td>
+                        <td className="px-2 py-2.5 text-right tabular-nums">{formatNet(e.gkNet)}</td>
                         <td className="px-2 py-2.5 text-right font-semibold tabular-nums">{formatNet(e.totalNet)}</td>
                         <td className="px-2 py-2.5 text-right tabular-nums">
                           {delta == null ? '—' : <span className={delta >= 0 ? 'text-emerald-600' : 'text-red-600'}>{delta >= 0 ? '+' : ''}{formatNet(delta)}</span>}
@@ -138,6 +145,37 @@ export default function ExamsPage() {
       <ExamModal state={modal} subjects={subjects.data ?? []} topics={topics.data ?? []} types={types.data ?? []}
         onClose={() => setModal({ open: false })} onSaved={async () => { setModal({ open: false }); await exams.reload() }} />
     </>
+  )
+}
+
+/** İki bölümü de içeren en son denemenin GY/GK neti ve (girildiyse) hedefe kalan net. */
+function SectionGoalCard({ exams, settings }: { exams: MockExam[]; settings: Settings | undefined }) {
+  const exam = exams.find((e) => e.gyNet != null && e.gkNet != null)
+  if (!exam) return null
+  const rows: { key: ExamSection; net: number; target: number | null }[] = [
+    { key: 'GY', net: Number(exam.gyNet), target: settings?.targetNetGy ?? null },
+    { key: 'GK', net: Number(exam.gkNet), target: settings?.targetNetGk ?? null },
+  ]
+  return (
+    <Card className="mb-4" title={`Genel Yetenek ve Genel Kültür · ${exam.name}`}
+      action={<Link to="/settings" className="shrink-0 text-xs font-medium text-blue-600 hover:underline">{rows.some((r) => r.target) ? 'Hedefi değiştir' : 'Hedef net belirle'}</Link>}>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        {rows.map((r) => (
+          <div key={r.key}>
+            <div className="flex items-baseline justify-between gap-2 text-sm">
+              <span className="font-medium">{SECTION_LABEL[r.key]}</span>
+              <span className="tabular-nums"><b className="text-lg">{formatNet(r.net)}</b>{r.target ? <span className="text-slate-500"> / {formatNet(r.target)}</span> : ' net'}</span>
+            </div>
+            {!!r.target && (
+              <>
+                <div className="mt-2"><ProgressBar value={(r.net / r.target) * 100} tone={r.net >= r.target ? 'green' : 'blue'} /></div>
+                <div className="mt-1 text-xs text-slate-500">{r.net >= r.target ? 'Hedefine ulaştın' : `Hedefe ${formatNet(r.target - r.net)} net kaldı`}</div>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </Card>
   )
 }
 

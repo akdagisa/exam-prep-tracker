@@ -1,5 +1,5 @@
 import type {
-  Dashboard, ExamType, MockExam, MockExamInput, Session, SessionOutcome, Settings,
+  Dashboard, ExamSection, ExamType, MockExam, MockExamInput, Session, SessionOutcome, Settings,
   StudyType, Subject, Task, TaskInput, TaskStatus, Topic, TopicInput, Weekday, TopicReview, WeakTopicReport,
   CalendarEvent, CalendarEventInput, Milestone, PeriodReport, UpcomingItem,
   AiStatus, ChatTurn, CoachReply, SessionDraft,
@@ -71,8 +71,8 @@ export const api = {
   updateSettings: (s: Settings) => put<Settings>('/settings', s),
 
   subjects: () => get<Subject[]>('/subjects'),
-  createSubject: (s: { name: string; color: string }) => post<Subject>('/subjects', s),
-  updateSubject: (id: number, s: { name: string; color: string }) => put<Subject>(`/subjects/${id}`, s),
+  createSubject: (s: { name: string; color: string; section: ExamSection | null }) => post<Subject>('/subjects', s),
+  updateSubject: (id: number, s: { name: string; color: string; section: ExamSection | null }) => put<Subject>(`/subjects/${id}`, s),
   deleteSubject: (id: number) => del(`/subjects/${id}`),
 
   topics: (subjectId?: number) => get<Topic[]>(subjectId ? `/topics?subjectId=${subjectId}` : '/topics'),
@@ -134,7 +134,7 @@ export const api = {
     get<Session[]>(`/sessions?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   createSession: (s: {
     clientRequestId: string; subjectId: number | null; topicId: number | null; taskId?: number | null
-    startedAt: string; endedAt: string; studyType: StudyType; markTaskDone?: boolean
+    startedAt: string; endedAt: string; studyType: StudyType; markTaskDone?: boolean; reviewQuality?: number | null
   } & SessionOutcome) => post<Session>('/sessions', s),
   updateSession: (id: number, s: {
     subjectId: number | null; topicId: number | null; startedAt: string; endedAt: string; studyType: StudyType
@@ -143,7 +143,7 @@ export const api = {
   activeTimer: () => get<Session | undefined>('/sessions/timer/active'),
   startTimer: (s: { clientRequestId: string; subjectId: number | null; topicId: number | null; taskId?: number | null; studyType: StudyType }) =>
     post<Session>('/sessions/timer/start', s),
-  stopTimer: (id: number, o: SessionOutcome & { endedAt?: string | null; markTaskDone?: boolean }) => post<Session>(`/sessions/${id}/stop`, o),
+  stopTimer: (id: number, o: SessionOutcome & { endedAt?: string | null; markTaskDone?: boolean; reviewQuality?: number | null }) => post<Session>(`/sessions/${id}/stop`, o),
 
   examTypes: () => get<ExamType[]>('/exam-types'),
   createExamType: (t: Omit<ExamType, 'id'>) => post<ExamType>('/exam-types', t),

@@ -1,10 +1,12 @@
 package com.kpssprep.analysis;
 
+import com.kpssprep.analysis.AnalysisDtos.NextTopic;
 import com.kpssprep.analysis.AnalysisDtos.ReasonResponse;
 import com.kpssprep.analysis.AnalysisDtos.Recommendation;
 import com.kpssprep.analysis.AnalysisDtos.WeakTopicReport;
 import com.kpssprep.common.CurrentUserProvider;
 import com.kpssprep.settings.SettingsService;
+import com.kpssprep.subject.Priority;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,7 @@ public class WeakTopicService {
 
     static final int EXAMS_TO_CONSIDER = 3;
     static final int MAX_RECOMMENDATIONS = 20;
+    static final int MAX_NEXT_TOPICS = 8; // ders başına en fazla bir konu
 
     private final NamedParameterJdbcTemplate jdbc;
     private final SettingsService settings;
@@ -42,7 +45,7 @@ public class WeakTopicService {
     }
 
     private record TopicRow(long id, String name, long subjectId, String subjectName, String subjectColor,
-                            String status, Integer learningLevel, LocalDate nextReviewOn) {
+                            String status, Integer learningLevel, LocalDate nextReviewOn, Priority priority) {
     }
 
     @Transactional(readOnly = true)
@@ -54,13 +57,14 @@ public class WeakTopicService {
                 .addValue("since", Timestamp.from(today.minusDays(30).atStartOfDay(zone).toInstant()));
 
         List<TopicRow> topics = jdbc.query("""
-                select t.id, t.name, s.id as subject_id, s.name as subject_name, s.color, t.status, t.learning_level, t.next_review_on
+                select t.id, t.name, s.id as subject_id, s.name as subject_name, s.color, t.status, t.learning_level, t.next_review_on, t.priority
                 from topic t join subject s on s.id = t.subject_id
                 where s.user_id = :userId
+                order by s.sort_order, s.name, t.sort_order, t.id
                 """, p, (rs, i) -> new TopicRow(
                 rs.getLong("id"), rs.getString("name"), rs.getLong("subject_id"), rs.getString("subject_name"),
                 rs.getString("color"), rs.getString("status"), (Integer) rs.getObject("learning_level"),
-                rs.getObject("next_review_on", LocalDate.class)));
+                rs.getObject("next_review_on", LocalDate.class), Priority.valueOf(rs.getString("priority"))));
 
         // Son çalışma zamanı (tüm zamanlar) ve son 30 gündeki doğru/yanlış, konu bazında.
         Map<Long, LocalDate> lastStudied = new HashMap<>();
@@ -111,7 +115,17 @@ public class WeakTopicService {
         if (topics.isEmpty()) limitations.add("Henüz konu eklenmemiş.");
 
         return new WeakTopicReport(today, lastExams.size(), topics.size(),
-                recs.stream().limit(MAX_RECOMMENDATIONS).collect(Collectors.toList()), limitations);
+                recs.stream().limit(MAX_RECOMMENDATIONS).collect(Collectors.toList()), limitations, nextTopics(topics));
+    }
+
+    private static List<NextTopic> nextTopics(List<TopicRow> topics) {
+        Map<Long, TopicRow> byId = topics.stream().collect(Collectors.toMap(TopicRow::id, t -> t));
+        return NextTopicPicker.pick(topics.stream()
+                        .map(t -> new NextTopicPicker.Candidate(t.id(), t.subjectId(), t.status(), t.priority())).toList(), MAX_NEXT_TOPICS)
+                .stream().map(x -> {
+                    TopicRow t = byId.get(x.topicId());
+                    return new NextTopic(t.id(), t.name(), t.subjectId(), t.subjectName(), t.subjectColor(), t.status(), x.reason());
+                }).toList();
     }
 
     static String summary(TopicRow t, WeakTopicScorer.Score s) {

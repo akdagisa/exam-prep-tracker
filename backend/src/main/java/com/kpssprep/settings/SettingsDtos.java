@@ -1,16 +1,21 @@
 package com.kpssprep.settings;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+
+import java.math.BigDecimal;
 
 public final class SettingsDtos {
 
     private SettingsDtos() {
     }
 
-    public record SettingsResponse(int targetExamYear, int weeklyGoalMinutes, String timezone) {
+    public record SettingsResponse(int targetExamYear, int weeklyGoalMinutes, String timezone,
+                                   BigDecimal targetNetGy, BigDecimal targetNetGk) {
     }
 
     public record UpdateSettingsRequest(
@@ -22,7 +27,16 @@ public final class SettingsDtos {
             @Max(value = 10080, message = "Haftalık hedef bir haftadaki dakikadan fazla olamaz")
             Integer weeklyGoalMinutes,
 
-            @NotBlank String timezone
+            @NotBlank String timezone,
+
+            /** Genel Yetenek ve Genel Kültür hedef netleri; boş = hedef yok. */
+            @DecimalMin(value = "0", message = "Hedef net negatif olamaz")
+            @DecimalMax(value = "200", message = "Hedef net en fazla 200 olabilir")
+            BigDecimal targetNetGy,
+
+            @DecimalMin(value = "0", message = "Hedef net negatif olamaz")
+            @DecimalMax(value = "200", message = "Hedef net en fazla 200 olabilir")
+            BigDecimal targetNetGk
     ) {
     }
 }

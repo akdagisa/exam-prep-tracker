@@ -10,7 +10,7 @@ import {
 import { Badge, Button, Card, EmptyState, ErrorBanner, Field, Loading, Modal, PageHeader } from '../components/ui'
 import { SubjectDot } from '../components/StatusBadges'
 import { SubjectTopicSelect } from '../components/SubjectTopicSelect'
-import { emptyOutcome, OutcomeFields, outcomePayload, type OutcomeForm } from '../components/OutcomeFields'
+import { emptyOutcome, OutcomeFields, outcomePayload, ReviewQualityField, type OutcomeForm } from '../components/OutcomeFields'
 
 const RANGE_DAYS = 30
 /** Bu kadar saattir açık kronometre büyük ihtimalle unutulmuştur: bitirirken uyarılır. */
@@ -173,6 +173,8 @@ function TimerCard({ active, subjects, topics, onChanged }: {
 function StopModal({ open, session, onClose, onSaved }: { open: boolean; session: Session; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState<OutcomeForm>(emptyOutcome)
   const [markDone, setMarkDone] = useState(true)
+  const [quality, setQuality] = useState('3')
+  const isReview = session.studyType === 'REVIEW' && session.topicId != null
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -184,6 +186,7 @@ function StopModal({ open, session, onClose, onSaved }: { open: boolean; session
     if (!open) return
     const now = new Date().toISOString()
     setF(emptyOutcome)
+    setQuality('3')
     setError(null)
     setEnd({ date: toISODate(new Date()), time: toTimeInput(now) })
     setEndTouched(false)
@@ -197,7 +200,7 @@ function StopModal({ open, session, onClose, onSaved }: { open: boolean; session
     setBusy(true)
     try {
       await api.stopTimer(session.id, {
-        ...outcomePayload(f), markTaskDone: markDone, endedAt: endTouched ? localDateTimeToISO(end.date, end.time) : null,
+        ...outcomePayload(f), markTaskDone: markDone, reviewQuality: isReview && quality ? Number(quality) : null, endedAt: endTouched ? localDateTimeToISO(end.date, end.time) : null,
       })
       onSaved()
     } catch (err) {
@@ -218,6 +221,7 @@ function StopModal({ open, session, onClose, onSaved }: { open: boolean; session
         )}
         <Field label="Bitiş günü"><input type="date" value={end.date} min={toISODate(new Date(session.startedAt))} max={toISODate(new Date())} onChange={(e) => changeEnd({ date: e.target.value })} required /></Field>
         <Field label="Bitiş saati" hint={`Başlangıç: ${formatDateTime(session.startedAt)}`}><input type="time" value={end.time} onChange={(e) => changeEnd({ time: e.target.value })} required /></Field>
+        {isReview && <ReviewQualityField value={quality} onChange={setQuality} />}
         <OutcomeFields f={f} onChange={setF} />
         {session.taskId && (
           <label className="col-span-2 flex items-center gap-2 text-sm">
@@ -253,6 +257,9 @@ function ManualModal({ open, draft, edit, subjects, topics, onClose, onSaved }: 
 }) {
   const [f, setF] = useState({ subjectId: null as number | null, topicId: null as number | null, date: '', start: '', end: '', studyType: 'PRACTICE' as StudyType })
   const [o, setO] = useState<OutcomeForm>(emptyOutcome)
+  const [quality, setQuality] = useState('3')
+  // Düzenlemede sorulmaz: tekrar, kayıt ilk eklenirken takvime işlenir.
+  const isReview = !edit && f.studyType === 'REVIEW' && f.topicId != null
   // Modal her açıldığında yeni bir istek kimliği üretilir. Kaydet'e iki kez basılsa ya da ağ isteği
   // tekrarlansa bile backend aynı kimliği görür ve ikinci bir kayıt açmaz.
   const [requestId, setRequestId] = useState(newRequestId)
@@ -278,6 +285,7 @@ function ManualModal({ open, draft, edit, subjects, topics, onClose, onSaved }: 
       setF({ subjectId: null, topicId: null, date: toISODate(new Date()), start: '', end: '', studyType: 'PRACTICE' })
       setO(emptyOutcome)
     }
+    setQuality('3')
     setRequestId(newRequestId())
     setError(null)
   }, [open, draft, edit])
@@ -290,7 +298,7 @@ function ManualModal({ open, draft, edit, subjects, topics, onClose, onSaved }: 
         subjectId: f.subjectId, topicId: f.topicId, studyType: f.studyType, ...sessionTimes(f, edit), ...outcomePayload(o),
       }
       if (edit) await api.updateSession(edit.id, body)
-      else await api.createSession({ clientRequestId: requestId, ...body })
+      else await api.createSession({ clientRequestId: requestId, ...body, reviewQuality: isReview && quality ? Number(quality) : null })
       onSaved()
     } catch (err) {
       setError((err as Error).message)
@@ -319,6 +327,7 @@ function ManualModal({ open, draft, edit, subjects, topics, onClose, onSaved }: 
         </Field>
         <Field label="Başlangıç"><input type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} required /></Field>
         <Field label="Bitiş" hint={f.start && f.end && f.end < f.start ? 'Ertesi gün biter.' : undefined}><input type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} required /></Field>
+        {isReview && <ReviewQualityField value={quality} onChange={setQuality} />}
         <OutcomeFields f={o} onChange={setO} />
         <div className="col-span-2 flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Vazgeç</Button>

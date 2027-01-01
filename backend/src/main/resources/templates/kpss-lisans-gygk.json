@@ -10,7 +10,7 @@
   ],
   "subjects": [
     {
-      "name": "Türkçe",
+      "name": "Türkçe", "section": "GY",
       "color": "#e11d48",
       "aliases": [
         "türkçe"
@@ -64,7 +64,7 @@
       ]
     },
     {
-      "name": "Matematik",
+      "name": "Matematik", "section": "GY",
       "color": "#2563eb",
       "aliases": [
         "matematik"
@@ -134,7 +134,7 @@
       ]
     },
     {
-      "name": "Geometri",
+      "name": "Geometri", "section": "GY",
       "color": "#7c3aed",
       "aliases": [
         "geometri"
@@ -168,7 +168,7 @@
       ]
     },
     {
-      "name": "Tarih",
+      "name": "Tarih", "section": "GK",
       "color": "#b45309",
       "aliases": [
         "tarih",
@@ -231,7 +231,7 @@
       ]
     },
     {
-      "name": "Coğrafya",
+      "name": "Coğrafya", "section": "GK",
       "color": "#059669",
       "aliases": [
         "coğrafya",
@@ -294,7 +294,7 @@
       ]
     },
     {
-      "name": "Vatandaşlık",
+      "name": "Vatandaşlık", "section": "GK",
       "color": "#0891b2",
       "aliases": [
         "vatandaşlık",
@@ -346,7 +346,7 @@
       ]
     },
     {
-      "name": "Güncel Bilgiler",
+      "name": "Güncel Bilgiler", "section": "GK",
       "color": "#64748b",
       "aliases": [
         "güncel",

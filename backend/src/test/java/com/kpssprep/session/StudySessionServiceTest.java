@@ -9,6 +9,7 @@ import com.kpssprep.session.SessionDtos.CreateResult;
 import com.kpssprep.session.SessionDtos.ManualSessionRequest;
 import com.kpssprep.session.SessionDtos.StopTimerRequest;
 import com.kpssprep.subject.SubjectLookup;
+import com.kpssprep.subject.TopicService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,19 +38,20 @@ class StudySessionServiceTest {
     @Mock StudySessionRepository repository;
     @Mock SubjectLookup lookup;
     @Mock StudyTaskService tasks;
+    @Mock TopicService topics;
 
     StudySessionService service;
 
     @BeforeEach
     void setUp() {
-        service = new StudySessionService(repository, lookup, tasks, new CurrentUserProvider(),
+        service = new StudySessionService(repository, lookup, tasks, topics, new CurrentUserProvider(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private ManualSessionRequest manual(UUID id, Instant start, Instant end, Integer breakMin,
                                         Integer solved, Integer c, Integer w, Integer b) {
         return new ManualSessionRequest(id, null, null, null, start, end, StudyType.PRACTICE,
-                breakMin, solved, c, w, b, null, null, false);
+                breakMin, solved, c, w, b, null, null, false, null);
     }
 
     @Test
@@ -140,7 +142,7 @@ class StudySessionServiceTest {
         when(repository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(running));
 
         assertThatThrownBy(() -> service.stopTimer(5L,
-                new StopTimerRequest(null, 0, null, null, null, null, null, null, false)))
+                new StopTimerRequest(null, 0, null, null, null, null, null, null, false, null)))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("1 dakikadan");
     }
@@ -153,7 +155,7 @@ class StudySessionServiceTest {
         when(repository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(done));
 
         assertThatThrownBy(() -> service.stopTimer(5L,
-                new StopTimerRequest(null, 0, null, null, null, null, null, null, false)))
+                new StopTimerRequest(null, 0, null, null, null, null, null, null, false, null)))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -172,7 +174,7 @@ class StudySessionServiceTest {
         when(repository.saveAndFlush(running)).thenReturn(running);
         Instant realEnd = NOW.minusSeconds(18 * 3600);
 
-        service.stopTimer(5L, new StopTimerRequest(realEnd, 0, null, null, null, null, null, null, false));
+        service.stopTimer(5L, new StopTimerRequest(realEnd, 0, null, null, null, null, null, null, false, null));
 
         assertThat(running.getStatus()).isEqualTo(SessionStatus.COMPLETED);
         assertThat(running.getEndedAt()).isEqualTo(realEnd);
@@ -183,7 +185,7 @@ class StudySessionServiceTest {
         StudySession running = runningSince(NOW.minusSeconds(20 * 3600));
 
         assertThatThrownBy(() -> service.stopTimer(5L,
-                new StopTimerRequest(null, 0, null, null, null, null, null, null, false)))
+                new StopTimerRequest(null, 0, null, null, null, null, null, null, false, null)))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("Bitiş saatini düzeltin");
         assertThat(running.getStatus()).isEqualTo(SessionStatus.RUNNING);
@@ -193,10 +195,33 @@ class StudySessionServiceTest {
     void timerEndCannotBeBeforeStartOrInFuture() {
         runningSince(NOW.minusSeconds(3600));
         assertThatThrownBy(() -> service.stopTimer(5L,
-                new StopTimerRequest(NOW.minusSeconds(7200), 0, null, null, null, null, null, null, false)))
+                new StopTimerRequest(NOW.minusSeconds(7200), 0, null, null, null, null, null, null, false, null)))
                 .isInstanceOf(BusinessRuleException.class).hasMessageContaining("başlangıçtan sonra");
         assertThatThrownBy(() -> service.stopTimer(5L,
-                new StopTimerRequest(NOW.plusSeconds(3600), 0, null, null, null, null, null, null, false)))
+                new StopTimerRequest(NOW.plusSeconds(3600), 0, null, null, null, null, null, null, false, null)))
                 .isInstanceOf(BusinessRuleException.class).hasMessageContaining("Gelecekteki");
+    }
+
+    private StudySession finishedTimer(StudyType type, Long topicId, Integer quality) {
+        StudySession running = runningSince(NOW.minusSeconds(3600));
+        running.setStudyType(type);
+        running.setTopicId(topicId);
+        when(repository.saveAndFlush(running)).thenReturn(running);
+        service.stopTimer(5L, new StopTimerRequest(null, 0, null, null, null, null, null, null, false, quality));
+        return running;
+    }
+
+    @Test
+    void reviewSessionAdvancesReviewCalendar() {
+        finishedTimer(StudyType.REVIEW, 9L, 5);
+        verify(topics).reviewFromSession(9L, 5, NOW);
+    }
+
+    @Test
+    void otherSessionsDoNotTouchReviewCalendar() {
+        finishedTimer(StudyType.PRACTICE, 9L, 5);
+        finishedTimer(StudyType.REVIEW, null, 5);
+        finishedTimer(StudyType.REVIEW, 9L, null);
+        verify(topics, never()).reviewFromSession(any(), org.mockito.ArgumentMatchers.anyInt(), any());
     }
 }

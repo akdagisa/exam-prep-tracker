@@ -21,7 +21,7 @@ class DashboardServiceTest {
 
     private static MockExamResponse exam(long id, long typeId) {
         return new MockExamResponse(id, "Deneme " + id, LocalDate.of(2026, 12, 1), typeId, "Tür " + typeId,
-                BigDecimal.valueOf(4), null, List.of(), 0, 0, 0, BigDecimal.ZERO, List.of());
+                BigDecimal.valueOf(4), null, List.of(), 0, 0, 0, BigDecimal.ZERO, null, null, List.of());
     }
 
     @Test

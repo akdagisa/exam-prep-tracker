@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api } from '../api/client'
-import type { Priority, Subject, Topic, TopicInput, TopicStatus } from '../api/types'
+import type { ExamSection, Priority, Subject, Topic, TopicInput, TopicStatus } from '../api/types'
 import { useAsync } from '../lib/hooks'
-import { formatDate, formatMinutes, PRIORITY_LABEL, TOPIC_STATUS_LABEL } from '../lib/format'
+import { formatDate, formatMinutes, PRIORITY_LABEL, SECTION_LABEL, TOPIC_STATUS_LABEL } from '../lib/format'
 import { Button, Card, cx, EmptyState, ErrorBanner, Field, Loading, Modal, numOrNull, PageHeader, ProgressBar } from '../components/ui'
 import { PriorityBadge, SubjectDot } from '../components/StatusBadges'
 import { CurriculumImportModal } from '../components/CurriculumImportModal'
@@ -88,6 +88,7 @@ function SubjectModal({ state, onClose, onSaved }: {
 }) {
   const [name, setName] = useState('')
   const [color, setColor] = useState(COLORS[0])
+  const [section, setSection] = useState<ExamSection | ''>('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -95,6 +96,7 @@ function SubjectModal({ state, onClose, onSaved }: {
     if (state.open) {
       setName(state.edit?.name ?? '')
       setColor(state.edit?.color ?? COLORS[0])
+      setSection(state.edit?.section ?? '')
       setError(null)
     }
   }, [state])
@@ -103,7 +105,8 @@ function SubjectModal({ state, onClose, onSaved }: {
     e.preventDefault()
     setBusy(true)
     try {
-      const s = state.edit ? await api.updateSubject(state.edit.id, { name, color }) : await api.createSubject({ name, color })
+      const body = { name, color, section: section || null }
+      const s = state.edit ? await api.updateSubject(state.edit.id, body) : await api.createSubject(body)
       onSaved(s)
     } catch (err) {
       setError((err as Error).message)
@@ -117,6 +120,12 @@ function SubjectModal({ state, onClose, onSaved }: {
       <form onSubmit={submit} className="flex flex-col gap-4">
         <ErrorBanner message={error} />
         <Field label="Ders adı"><input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoFocus /></Field>
+        <Field label="Sınav bölümü" hint="Denemelerde Genel Yetenek ve Genel Kültür netini ayrı göstermek için.">
+          <select value={section} onChange={(e) => setSection(e.target.value as ExamSection | '')}>
+            <option value="">Belirtilmedi</option>
+            {Object.entries(SECTION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </Field>
         <Field label="Renk">
           <div className="flex flex-wrap gap-2">
             {COLORS.map((c) => (

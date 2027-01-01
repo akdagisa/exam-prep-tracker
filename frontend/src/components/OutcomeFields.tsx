@@ -47,3 +47,17 @@ export function outcomePayload(f: OutcomeForm) {
     notes: f.notes.trim() || null,
   }
 }
+
+/** Konulu "Tekrar" oturumunda sorulur; cevap tekrar takvimini ilerletir. Boş değer takvimi değiştirmez. */
+export function ReviewQualityField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <Field label="Tekrar nasıl geçti?" className="col-span-2" hint="Konunun sonraki tekrar tarihi buna göre planlanır.">
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="2">Zor · yarın yeniden</option>
+        <option value="3">Orta · aralık yarıya iner</option>
+        <option value="5">Kolay · sonraki aşamaya geç</option>
+        <option value="">Tekrar takvimine işleme</option>
+      </select>
+    </Field>
+  )
+}

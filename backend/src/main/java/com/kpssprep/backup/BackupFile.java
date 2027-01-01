@@ -13,6 +13,8 @@ import java.util.UUID;
  *
  * Biçim değişirse FORMAT_VERSION artırılır ve içe aktarma eski sürümleri dönüştürür/reddeder.
  *
+ * Sürüm 3 (V7): dersin bölümü ({@code Subject.section}) ve hedef netler eklendi. Eski dosyalarda yoktur:
+ * hedefler olduğu gibi kalır, aynı adlı dersin bölümü korunur.
  * Sürüm 2 (V4): günün sözleri ({@code quotes}) ve tür ayarı ({@code Settings.quoteCategories}) eklendi.
  * Sürüm 1 dosyalarında bu alanlar yoktur (null gelir); geri yüklemede mevcut sözlere dokunulmaz.
  */
@@ -34,12 +36,12 @@ public record BackupFile(
         List<Quote> quotes
 ) {
     public static final String APP = "kpss-prep";
-    public static final int FORMAT_VERSION = 2;
+    public static final int FORMAT_VERSION = 3;
     public static final int OLDEST_SUPPORTED_VERSION = 1;
 
-    public record Settings(int targetExamYear, int weeklyGoalMinutes, String timezone, String quoteCategories) {}
+    public record Settings(int targetExamYear, int weeklyGoalMinutes, String timezone, String quoteCategories, BigDecimal targetNetGy, BigDecimal targetNetGk) {}
 
-    public record Subject(long id, String name, String color, int sortOrder) {}
+    public record Subject(long id, String name, String color, int sortOrder, String section) {}
 
     public record Topic(long id, long subjectId, String name, String status, String priority, Integer estimatedMinutes,
                         Integer learningLevel, LocalDate lastReviewedOn, LocalDate nextReviewOn, String notes,

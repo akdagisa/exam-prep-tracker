@@ -11,6 +11,9 @@ Main steps of the project, by date. Details are in the commit history.
 - The running timer is visible on every page
 - Weekly repeating tasks; a task can be deleted together with the same task in later weeks
 - Topics are shown as cards on phones
+- "Next topics" suggestions that work without any study data
+- Review sessions move the topic's review calendar forward
+- Separate nets for the two exam sections (GY/GK) and optional target nets (Flyway V7, backup format 3)
 
 ## 2026-12-27
 - Error messages for timer cancel and calendar deletes that used to fail silently

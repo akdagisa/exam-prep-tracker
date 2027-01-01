@@ -1,4 +1,4 @@
-import type { EventCategory, Priority, StudyType, TaskStatus, TopicStatus } from '../api/types'
+import type { EventCategory, ExamSection, Priority, StudyType, TaskStatus, TopicStatus } from '../api/types'
 
 export const STUDY_TYPE_LABEL: Record<StudyType, string> = {
   LEARNING: 'Konu Öğrenme',
@@ -16,6 +16,8 @@ export const TOPIC_STATUS_LABEL: Record<TopicStatus, string> = {
 }
 
 export const PRIORITY_LABEL: Record<Priority, string> = { LOW: 'Düşük', MEDIUM: 'Orta', HIGH: 'Yüksek' }
+
+export const SECTION_LABEL: Record<ExamSection, string> = { GY: 'Genel Yetenek', GK: 'Genel Kültür' }
 
 export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
   PLANNED: 'Planlandı',

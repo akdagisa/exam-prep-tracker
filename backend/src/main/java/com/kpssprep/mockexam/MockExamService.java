@@ -8,6 +8,7 @@ import com.kpssprep.mockexam.ExamDtos.MockExamResponse;
 import com.kpssprep.mockexam.ExamDtos.ResultRequest;
 import com.kpssprep.mockexam.ExamDtos.ResultResponse;
 import com.kpssprep.mockexam.ExamDtos.WeakTopicResponse;
+import com.kpssprep.subject.ExamSection;
 import com.kpssprep.subject.Subject;
 import com.kpssprep.subject.SubjectLookup;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -103,6 +105,20 @@ public class MockExamService {
         exam.replaceWeakTopics(weak);
     }
 
+    /** Bölümdeki derslerin toplam neti (ham sayılardan, yuvarlama farkı olmadan); bölümden ders yoksa null. */
+    static BigDecimal sectionNet(Collection<MockExamResult> results, Map<Long, Subject> subjects, ExamSection section, BigDecimal wpc) {
+        int correct = 0, wrong = 0;
+        boolean any = false;
+        for (MockExamResult r : results) {
+            Subject s = subjects.get(r.getSubjectId());
+            if (s == null || s.getSection() != section) continue;
+            any = true;
+            correct += r.getCorrectCount();
+            wrong += r.getWrongCount();
+        }
+        return any ? NetCalculator.net(correct, wrong, wpc) : null;
+    }
+
     MockExamResponse toResponse(MockExam exam) {
         BigDecimal wpc = exam.getWrongsPerCorrect();
         Map<Long, Subject> subjects = lookup.subjectsById(
@@ -130,6 +146,7 @@ public class MockExamService {
 
         return new MockExamResponse(exam.getId(), exam.getName(), exam.getExamDate(),
                 exam.getExamType().getId(), exam.getExamType().getName(), wpc, exam.getEvaluation(),
-                results, tc, tw, tb, totalNet, weak);
+                results, tc, tw, tb, totalNet,
+                sectionNet(exam.getResults(), subjects, ExamSection.GY, wpc), sectionNet(exam.getResults(), subjects, ExamSection.GK, wpc), weak);
     }
 }

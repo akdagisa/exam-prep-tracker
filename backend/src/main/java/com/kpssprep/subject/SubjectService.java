@@ -86,10 +86,11 @@ public class SubjectService {
     private static void apply(Subject s, SubjectRequest req, String trimmedName) {
         s.setName(trimmedName);
         s.setColor(req.color() != null ? req.color() : (s.getColor() != null ? s.getColor() : DEFAULT_COLOR));
+        s.setSection(req.section());
         if (req.sortOrder() != null) s.setSortOrder(req.sortOrder());
     }
 
     private static SubjectResponse toResponse(Subject s, long topicCount, long completed) {
-        return new SubjectResponse(s.getId(), s.getName(), s.getColor(), s.getSortOrder(), topicCount, completed);
+        return new SubjectResponse(s.getId(), s.getName(), s.getColor(), s.getSortOrder(), s.getSection(), topicCount, completed);
     }
 }

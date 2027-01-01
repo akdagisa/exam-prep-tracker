@@ -11,13 +11,20 @@ export interface Settings {
   targetExamYear: number
   weeklyGoalMinutes: number
   timezone: string
+  /** Hedef netler; null = kullanıcı hedef girmemiş. */
+  targetNetGy: number | null
+  targetNetGk: number | null
 }
+
+/** GY = Genel Yetenek, GK = Genel Kültür */
+export type ExamSection = 'GY' | 'GK'
 
 export interface Subject {
   id: number
   name: string
   color: string
   sortOrder: number
+  section: ExamSection | null
   topicCount: number
   completedTopicCount: number
 }
@@ -142,6 +149,8 @@ export interface MockExam {
   totalWrong: number
   totalBlank: number
   totalNet: number
+  gyNet: number | null
+  gkNet: number | null
   weakTopics: { id: number; name: string; subjectId: number; subjectName: string }[]
 }
 
@@ -193,6 +202,7 @@ export interface WeakTopicReport {
   examsConsidered: number
   topicsAnalyzed: number
   recommendations: WeakTopicRecommendation[]
+  nextTopics: { topicId: number; topicName: string; subjectId: number; subjectName: string; subjectColor: string; status: TopicStatus; reason: string }[]
   limitations: string[]
 }
 

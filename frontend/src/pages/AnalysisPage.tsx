@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { CalendarPlus, Check, Info, Lightbulb } from 'lucide-react'
+import { CalendarPlus, Check, Info, Lightbulb, ListOrdered } from 'lucide-react'
 import { api } from '../api/client'
-import type { Topic, WeakTopicRecommendation } from '../api/types'
+import type { Topic, WeakTopicRecommendation, WeakTopicReport } from '../api/types'
 import { useAsync } from '../lib/hooks'
 import { addDays, formatDate, parseISODate, toISODate } from '../lib/format'
 import { Badge, Button, Card, EmptyState, ErrorBanner, Loading, PageHeader } from '../components/ui'
@@ -21,7 +21,9 @@ export default function AnalysisPage() {
       <PageHeader title="Analiz" subtitle="Eksik konular ve tekrar takvimi. Her öneri hangi veriye dayandığını gösterir." />
       <ErrorBanner message={report.error ?? topics.error} />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1fr_380px]">
+        <div className="flex min-w-0 flex-col gap-4">
+        {!!r?.nextTopics?.length && <NextTopicsCard topics={r.nextTopics} />}
         <Card title={<span className="inline-flex items-center gap-1.5"><Lightbulb size={15} /> Öncelikli konular</span>}
           action={r && <span className="text-xs text-slate-500">{r.topicsAnalyzed} konu · son {r.examsConsidered} deneme incelendi</span>}>
           {report.loading && !r ? <Loading /> : r && (
@@ -43,6 +45,7 @@ export default function AnalysisPage() {
             </>
           )}
         </Card>
+        </div>
 
         <ReviewCalendar topics={topics.data ?? []} loading={topics.loading && !topics.data} onChanged={() => { topics.reload(); report.reload() }} />
       </div>
@@ -59,6 +62,45 @@ export default function AnalysisPage() {
         <p className="mt-3 text-xs text-slate-500">Puan bir sıralama aracıdır, başarı tahmini değildir. Hiç çalışılmamış ya da verisi olmayan konular hakkında kesin çıkarım yapılmaz.</p>
       </Card>
     </>
+  )
+}
+
+/** Çalışma kaydı olmasa da "sırada ne var" sorusunu cevaplar: her dersten en fazla bir konu. */
+function NextTopicsCard({ topics }: { topics: WeakTopicReport['nextTopics'] }) {
+  const [planned, setPlanned] = useState<Set<number>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function plan(t: WeakTopicReport['nextTopics'][number]) {
+    setBusy(true)
+    try {
+      await api.createTask({ subjectId: t.subjectId, topicId: t.topicId, taskDate: toISODate(addDays(new Date(), 1)), startTime: null, endTime: null, plannedMinutes: 60, studyType: 'LEARNING', notes: null })
+      setPlanned(new Set([...planned, t.topicId]))
+      setError(null)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card title={<span className="inline-flex items-center gap-1.5"><ListOrdered size={15} /> Sıradaki konular</span>}>
+      <p className="mb-2 text-xs text-slate-500">Her dersten bir konu: önce yarım kalan, sonra önceliği yüksek olan, sonra listedeki sıra.</p>
+      <ErrorBanner message={error} />
+      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+        {topics.map((t) => (
+          <li key={t.topicId} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-sm font-medium"><SubjectDot color={t.subjectColor} /><span>{t.subjectName} · {t.topicName}</span></div>
+              <div className="mt-0.5 text-xs text-slate-500">{t.reason}</div>
+            </div>
+            {planned.has(t.topicId) ? <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"><Check size={14} /> Yarına eklendi</span>
+              : <Button size="sm" variant="secondary" disabled={busy} onClick={() => plan(t)}><CalendarPlus size={14} /> Yarına 60 dk ekle</Button>}
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
 

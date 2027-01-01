@@ -90,7 +90,7 @@ public class CurriculumService {
             if (match.isPresent()) {
                 subjectId = match.get().id();
             } else if (createMissingSubjects) {
-                subjectId = subjects.create(new SubjectRequest(st.name(), st.color(), null)).id();
+                subjectId = subjects.create(new SubjectRequest(st.name(), st.color(), null, st.section())).id();
                 created++;
             } else {
                 skipped += st.topics().size();

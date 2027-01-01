@@ -4,6 +4,7 @@ import com.kpssprep.common.BusinessRuleException;
 import com.kpssprep.common.ConflictException;
 import com.kpssprep.common.CurrentUserProvider;
 import com.kpssprep.common.NotFoundException;
+import com.kpssprep.common.StudyType;
 import com.kpssprep.planner.StudyTask;
 import com.kpssprep.planner.StudyTaskService;
 import com.kpssprep.session.SessionDtos.CreateResult;
@@ -15,6 +16,7 @@ import com.kpssprep.session.SessionDtos.StopTimerRequest;
 import com.kpssprep.session.SessionDtos.UpdateSessionRequest;
 import com.kpssprep.subject.Subject;
 import com.kpssprep.subject.SubjectLookup;
+import com.kpssprep.subject.TopicService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,14 +47,16 @@ public class StudySessionService {
     private final StudySessionRepository repository;
     private final SubjectLookup lookup;
     private final StudyTaskService tasks;
+    private final TopicService topics;
     private final CurrentUserProvider currentUser;
     private final Clock clock;
 
     public StudySessionService(StudySessionRepository repository, SubjectLookup lookup, StudyTaskService tasks,
-                               CurrentUserProvider currentUser, Clock clock) {
+                               TopicService topics, CurrentUserProvider currentUser, Clock clock) {
         this.repository = repository;
         this.lookup = lookup;
         this.tasks = tasks;
+        this.topics = topics;
         this.currentUser = currentUser;
         this.clock = clock;
     }
@@ -86,7 +90,7 @@ public class StudySessionService {
         applyOutcome(s, req.outcome());
 
         StudySession saved = repository.saveAndFlush(s);
-        afterCompletion(saved, req.markTaskDone());
+        afterCompletion(saved, req.markTaskDone(), req.reviewQuality());
         return new CreateResult(toResponse(saved), true);
     }
 
@@ -137,7 +141,7 @@ public class StudySessionService {
         s.setStatus(SessionStatus.COMPLETED);
         applyOutcome(s, req.outcome());
         StudySession saved = repository.saveAndFlush(s);
-        afterCompletion(saved, req.markTaskDone());
+        afterCompletion(saved, req.markTaskDone(), req.reviewQuality());
         return toResponse(saved);
     }
 
@@ -233,8 +237,11 @@ public class StudySessionService {
         s.setNotes(o.notes());
     }
 
-    private void afterCompletion(StudySession s, boolean markTaskDone) {
+    private void afterCompletion(StudySession s, boolean markTaskDone, Integer reviewQuality) {
         lookup.markTopicStartedIfNew(s.getTopicId());
+        if (reviewQuality != null && s.getTopicId() != null && s.getStudyType() == StudyType.REVIEW) {
+            topics.reviewFromSession(s.getTopicId(), reviewQuality, s.getEndedAt());
+        }
         if (markTaskDone && s.getTaskId() != null) {
             tasks.markDone(s.getTaskId());
         }

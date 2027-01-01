@@ -9,6 +9,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
@@ -31,6 +32,12 @@ public class UserSettings {
     @Column(nullable = false, length = 64)
     private String timezone;
 
+    @Column(name = "target_net_gy")
+    private BigDecimal targetNetGy;
+
+    @Column(name = "target_net_gk")
+    private BigDecimal targetNetGk;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -49,5 +56,9 @@ public class UserSettings {
     public void setWeeklyGoalMinutes(int weeklyGoalMinutes) { this.weeklyGoalMinutes = weeklyGoalMinutes; }
     public String getTimezone() { return timezone; }
     public void setTimezone(String timezone) { this.timezone = timezone; }
+    public BigDecimal getTargetNetGy() { return targetNetGy; }
+    public void setTargetNetGy(BigDecimal targetNetGy) { this.targetNetGy = targetNetGy; }
+    public BigDecimal getTargetNetGk() { return targetNetGk; }
+    public void setTargetNetGk(BigDecimal targetNetGk) { this.targetNetGk = targetNetGk; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

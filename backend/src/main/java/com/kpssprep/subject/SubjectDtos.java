@@ -15,14 +15,16 @@ public final class SubjectDtos {
     private SubjectDtos() {
     }
 
-    public record SubjectResponse(Long id, String name, String color, int sortOrder,
+    public record SubjectResponse(Long id, String name, String color, int sortOrder, ExamSection section,
                                   long topicCount, long completedTopicCount) {
     }
 
     public record SubjectRequest(
             @NotBlank(message = "Ders adı boş olamaz") @Size(max = 100) String name,
             @Pattern(regexp = "^#[0-9a-fA-F]{6}$", message = "Renk #RRGGBB biçiminde olmalı") String color,
-            Integer sortOrder
+            Integer sortOrder,
+            /** Boş = bölümü yok (GY/GK netine girmez). */
+            ExamSection section
     ) {
     }
 

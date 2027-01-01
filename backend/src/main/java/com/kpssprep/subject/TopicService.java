@@ -108,6 +108,18 @@ public class TopicService {
         return toResponses(List.of(t)).getFirst();
     }
 
+    /**
+     * "Tekrar" türündeki çalışma oturumu bitince tekrar takvimini ilerletir. Aynı gün (ya da daha sonra) zaten
+     * tekrar kaydı varsa bir şey yapmaz: çift sayılmaz ve geçmişe girilen kayıt takvimi geri almaz.
+     */
+    @Transactional
+    public void reviewFromSession(Long id, int quality, Instant endedAt) {
+        LocalDate on = endedAt.atZone(settings.zone()).toLocalDate();
+        LocalDate last = lookup.requireTopic(id).getLastReviewedOn();
+        if (last != null && !on.isAfter(last)) return;
+        review(id, new ReviewRequest(quality, on, null));
+    }
+
     @Transactional(readOnly = true)
     public List<ReviewResponse> reviewHistory(Long id) {
         lookup.requireTopic(id);

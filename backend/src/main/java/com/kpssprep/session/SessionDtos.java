@@ -55,7 +55,9 @@ public final class SessionDtos {
             @PositiveOrZero Integer blankCount,
             @Min(1) @Max(5) Integer selfRating,
             String notes,
-            boolean markTaskDone
+            boolean markTaskDone,
+            /** Yalnızca konulu "Tekrar" oturumunda: 1-2 Zor, 3 Orta, 4-5 Kolay. Boşsa tekrar takvimi değişmez. */
+            @Min(1) @Max(5) Integer reviewQuality
     ) {
         Outcome outcome() {
             return new Outcome(breakMinutes, questionsSolved, correctCount, wrongCount, blankCount, selfRating, notes);
@@ -100,7 +102,9 @@ public final class SessionDtos {
             @PositiveOrZero Integer blankCount,
             @Min(1) @Max(5) Integer selfRating,
             String notes,
-            boolean markTaskDone
+            boolean markTaskDone,
+            /** Yalnızca konulu "Tekrar" oturumunda: 1-2 Zor, 3 Orta, 4-5 Kolay. Boşsa tekrar takvimi değişmez. */
+            @Min(1) @Max(5) Integer reviewQuality
     ) {
         Outcome outcome() {
             return new Outcome(breakMinutes, questionsSolved, correctCount, wrongCount, blankCount, selfRating, notes);

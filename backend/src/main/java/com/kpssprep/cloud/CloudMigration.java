@@ -116,7 +116,7 @@ public class CloudMigration {
         Map<Long, Long> e = positions(f.examTypes(), BackupFile.ExamType::id);
         Map<Long, Long> m = positions(f.mockExams(), BackupFile.MockExam::id);
         return new BackupFile(f.app(), f.formatVersion(), null, f.schemaVersion(), f.settings(),
-                f.subjects().stream().map(x -> new BackupFile.Subject(s.get(x.id()), x.name(), x.color(), x.sortOrder())).toList(),
+                f.subjects().stream().map(x -> new BackupFile.Subject(s.get(x.id()), x.name(), x.color(), x.sortOrder(), x.section())).toList(),
                 f.topics().stream().map(x -> new Topic(t.get(x.id()), s.get(x.subjectId()), x.name(), x.status(), x.priority(),
                         x.estimatedMinutes(), x.learningLevel(), x.lastReviewedOn(), x.nextReviewOn(), x.notes(), x.sortOrder(),
                         x.reviewStage(), x.completedAt())).toList(),

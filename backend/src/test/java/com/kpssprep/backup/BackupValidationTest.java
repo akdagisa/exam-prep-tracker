@@ -12,8 +12,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class BackupValidationTest {
 
     private static BackupFile file(String app, int version, List<BackupFile.Topic> topics) {
-        return new BackupFile(app, version, Instant.now(), "3", new BackupFile.Settings(2028, 360, "Europe/Istanbul", null),
-                List.of(new BackupFile.Subject(1, "Türkçe", "#257de0", 0)), topics,
+        return new BackupFile(app, version, Instant.now(), "3", new BackupFile.Settings(2028, 360, "Europe/Istanbul", null, null, null),
+                List.of(new BackupFile.Subject(1, "Türkçe", "#257de0", 0, "GY")), topics,
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null);
     }
 
@@ -42,7 +42,7 @@ class BackupValidationTest {
     private static BackupFile withQuotes(List<BackupFile.Quote> quotes) {
         BackupFile b = file("kpss-prep", 2, List.of());
         return new BackupFile(b.app(), b.formatVersion(), b.exportedAt(), b.schemaVersion(),
-                new BackupFile.Settings(2028, 360, "Europe/Istanbul", "AYET,SOZ"), b.subjects(), b.topics(), b.topicReviews(),
+                new BackupFile.Settings(2028, 360, "Europe/Istanbul", "AYET,SOZ", null, null), b.subjects(), b.topics(), b.topicReviews(),
                 b.tasks(), b.sessions(), b.examTypes(), b.mockExams(), b.calendarEvents(), b.milestones(), quotes);
     }
 

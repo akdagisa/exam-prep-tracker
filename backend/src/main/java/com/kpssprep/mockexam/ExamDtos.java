@@ -59,6 +59,8 @@ public final class ExamDtos {
             String evaluation,
             List<ResultResponse> results,
             int totalCorrect, int totalWrong, int totalBlank, BigDecimal totalNet,
+            /** Genel Yetenek / Genel Kültür neti; denemede o bölümden ders yoksa null. */
+            BigDecimal gyNet, BigDecimal gkNet,
             List<WeakTopicResponse> weakTopics
     ) {
     }

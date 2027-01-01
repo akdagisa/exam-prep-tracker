@@ -86,7 +86,11 @@ export default function DashboardPage() {
                 </span>
               )}
             </span>
-          ) : 'Henüz deneme kaydı yok'} />
+          ) : 'Henüz deneme kaydı yok'}>
+          {d.lastExam && (d.lastExam.gyNet != null || d.lastExam.gkNet != null) && (
+            <div className="mt-2 text-xs tabular-nums text-slate-500">GY {formatNet(d.lastExam.gyNet)} · GK {formatNet(d.lastExam.gkNet)}</div>
+          )}
+        </StatCard>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">

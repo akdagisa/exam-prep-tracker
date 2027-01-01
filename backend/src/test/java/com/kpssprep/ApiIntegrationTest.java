@@ -222,4 +222,45 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/tasks").param("from", "2026-12-18").param("to", "2026-12-19"))
                 .andExpect(jsonPath("$[?(@.id == %d)].status".formatted(taskId)).value("CARRIED_OVER"));
     }
+
+    @Test
+    void sectionsTargetsAndReviewSession() throws Exception {
+        long gy = idOf(postJson("/api/subjects", """
+                {"name":"Bölüm Matematik","section":"GY"}""").andExpect(status().isCreated()).andExpect(jsonPath("$.section").value("GY")));
+        long gk = idOf(postJson("/api/subjects", """
+                {"name":"Bölüm Coğrafya","section":"GK"}""").andExpect(status().isCreated()));
+        long typeId = idOf(postJson("/api/exam-types", """
+                {"name":"Bölüm Testi","wrongsPerCorrect":4}""").andExpect(status().isCreated()));
+        postJson("/api/mock-exams", """
+                {"name":"Bölümlü","examDate":"2026-12-10","examTypeId":%d,
+                 "results":[{"subjectId":%d,"correctCount":30,"wrongCount":8,"blankCount":2},
+                            {"subjectId":%d,"correctCount":10,"wrongCount":4,"blankCount":0}]}""".formatted(typeId, gy, gk))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.gyNet").value(28.0)).andExpect(jsonPath("$.gkNet").value(9.0));
+
+        putJson("/api/settings", """
+                {"targetExamYear":2028,"weeklyGoalMinutes":360,"timezone":"Europe/Istanbul","targetNetGy":47,"targetNetGk":48.5}""")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.targetNetGk").value(48.5));
+
+        long topicId = idOf(postJson("/api/subjects/" + gk + "/topics", """
+                {"name":"İklim"}""").andExpect(status().isCreated()));
+        mvc.perform(get("/api/analysis/weak-topics"))
+                .andExpect(jsonPath("$.nextTopics[?(@.topicId == %d)]".formatted(topicId)).isNotEmpty());
+        long sessionId = idOf(postJson("/api/sessions", """
+                {"clientRequestId":"%s","topicId":%d,"startedAt":"2026-12-16T08:00:00Z","endedAt":"2026-12-16T09:00:00Z",
+                 "studyType":"REVIEW","reviewQuality":5}""".formatted(UUID.randomUUID(), topicId)).andExpect(status().isCreated()));
+        mvc.perform(get("/api/topics/" + topicId))
+                .andExpect(jsonPath("$.lastReviewedOn").value("2026-12-16"))
+                .andExpect(jsonPath("$.nextReviewOn").value("2026-12-23"));
+
+        mvc.perform(delete("/api/sessions/" + sessionId)).andExpect(status().isNoContent()); // diğer testlerin toplam süresini bozmasın
+
+        // Yedek: yeni alanlar gidiş-dönüşte korunur.
+        String backup = mvc.perform(get("/api/export/backup")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.formatVersion").value(3)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        postJson("/api/import/backup?confirm=REPLACE_ALL", backup).andExpect(status().isOk());
+        mvc.perform(get("/api/settings")).andExpect(jsonPath("$.targetNetGy").value(47.0));
+        mvc.perform(get("/api/subjects"))
+                .andExpect(jsonPath("$[?(@.name == 'Bölüm Coğrafya')].section").value("GK"));
+    }
 }
