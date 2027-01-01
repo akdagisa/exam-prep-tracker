@@ -140,7 +140,7 @@ class StudySessionServiceTest {
         when(repository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(running));
 
         assertThatThrownBy(() -> service.stopTimer(5L,
-                new StopTimerRequest(0, null, null, null, null, null, null, false)))
+                new StopTimerRequest(null, 0, null, null, null, null, null, null, false)))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("1 dakikadan");
     }
@@ -153,7 +153,50 @@ class StudySessionServiceTest {
         when(repository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(done));
 
         assertThatThrownBy(() -> service.stopTimer(5L,
-                new StopTimerRequest(0, null, null, null, null, null, null, false)))
+                new StopTimerRequest(null, 0, null, null, null, null, null, null, false)))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    private StudySession runningSince(Instant start) {
+        StudySession running = new StudySession();
+        running.setUserId(1L);
+        running.setStatus(SessionStatus.RUNNING);
+        running.setStartedAt(start);
+        when(repository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(running));
+        return running;
+    }
+
+    @Test
+    void forgottenTimerCanBeStoppedWithRealEndTime() {
+        StudySession running = runningSince(NOW.minusSeconds(20 * 3600));
+        when(repository.saveAndFlush(running)).thenReturn(running);
+        Instant realEnd = NOW.minusSeconds(18 * 3600);
+
+        service.stopTimer(5L, new StopTimerRequest(realEnd, 0, null, null, null, null, null, null, false));
+
+        assertThat(running.getStatus()).isEqualTo(SessionStatus.COMPLETED);
+        assertThat(running.getEndedAt()).isEqualTo(realEnd);
+    }
+
+    @Test
+    void forgottenTimerWithoutEndTimeIsRejectedAndStaysRunning() {
+        StudySession running = runningSince(NOW.minusSeconds(20 * 3600));
+
+        assertThatThrownBy(() -> service.stopTimer(5L,
+                new StopTimerRequest(null, 0, null, null, null, null, null, null, false)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Bitiş saatini düzeltin");
+        assertThat(running.getStatus()).isEqualTo(SessionStatus.RUNNING);
+    }
+
+    @Test
+    void timerEndCannotBeBeforeStartOrInFuture() {
+        runningSince(NOW.minusSeconds(3600));
+        assertThatThrownBy(() -> service.stopTimer(5L,
+                new StopTimerRequest(NOW.minusSeconds(7200), 0, null, null, null, null, null, null, false)))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("başlangıçtan sonra");
+        assertThatThrownBy(() -> service.stopTimer(5L,
+                new StopTimerRequest(NOW.plusSeconds(3600), 0, null, null, null, null, null, null, false)))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("Gelecekteki");
     }
 }

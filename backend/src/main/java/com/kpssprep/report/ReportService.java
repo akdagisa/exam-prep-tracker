@@ -157,22 +157,23 @@ public class ReportService {
 
         // --- denemeler: dönemdekiler + her birinin bir öncekine göre net farkı
         List<ExamRow> allExams = jdbc.query("""
-                select e.id, e.name, e.exam_date, e.wrongs_per_correct,
+                select e.id, e.name, e.exam_date, e.exam_type_id, e.wrongs_per_correct,
                        coalesce(sum(r.correct_count), 0) as c, coalesce(sum(r.wrong_count), 0) as w
                 from mock_exam e left join mock_exam_result r on r.mock_exam_id = e.id
                 where e.user_id = :userId and e.exam_date < :toDate
                 group by e.id order by e.exam_date, e.id
-                """, p, (rs, i) -> new ExamRow(rs.getLong("id"), rs.getString("name"), rs.getObject("exam_date", LocalDate.class),
+                """, p, (rs, i) -> new ExamRow(rs.getLong("id"), rs.getString("name"), rs.getObject("exam_date", LocalDate.class), rs.getLong("exam_type_id"),
                 NetCalculator.net(rs.getInt("c"), rs.getInt("w"), rs.getBigDecimal("wrongs_per_correct"))));
         List<ExamSummary> exams = new ArrayList<>();
         Long lastInPeriod = null, beforeIt = null;
         for (int i = 0; i < allExams.size(); i++) {
             ExamRow e = allExams.get(i);
             if (e.date().isBefore(from)) continue;
-            BigDecimal change = i > 0 ? e.net().subtract(allExams.get(i - 1).net()) : null;
+            ExamRow previousExam = previousOfSameType(allExams, i);
+            BigDecimal change = previousExam != null ? e.net().subtract(previousExam.net()) : null;
             exams.add(new ExamSummary(e.id(), e.name(), e.date(), e.net(), change));
             lastInPeriod = e.id();
-            beforeIt = i > 0 ? allExams.get(i - 1).id() : null;
+            beforeIt = previousExam != null ? previousExam.id() : null;
         }
         Map<String, BigDecimal> subjectNetChange = lastInPeriod != null && beforeIt != null
                 ? subjectNetChange(lastInPeriod, beforeIt) : Map.of();
@@ -217,7 +218,16 @@ public class ReportService {
                 trends.improving(), trends.declining(), suggestions, notes);
     }
 
-    private record ExamRow(long id, String name, LocalDate date, BigDecimal net) {
+    record ExamRow(long id, String name, LocalDate date, long examTypeId, BigDecimal net) {
+    }
+
+    /** Eskiden yeniye listede, aynı sınav türündeki bir önceki deneme; farklı türlerin netleri kıyaslanmaz. */
+    static ExamRow previousOfSameType(List<ExamRow> oldestFirst, int index) {
+        long typeId = oldestFirst.get(index).examTypeId();
+        for (int i = index - 1; i >= 0; i--) {
+            if (oldestFirst.get(i).examTypeId() == typeId) return oldestFirst.get(i);
+        }
+        return null;
     }
 
     /** İki deneme arasında ders bazında net farkı (sadece iki denemede de olan dersler). */

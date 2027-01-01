@@ -84,6 +84,12 @@ export function localDateTimeToISO(date: string, time: string): string {
   return d.toISOString()
 }
 
+/** ISO instant -> yerel "HH:mm" (time input değeri) */
+export function toTimeInput(iso: string): string {
+  const d = new Date(iso)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
 export function newRequestId(): string {
   return crypto.randomUUID()
 }

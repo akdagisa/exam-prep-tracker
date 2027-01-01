@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Play, Plus, Square, Trash2, X } from 'lucide-react'
+import { Pencil, Play, Plus, Square, Trash2, X } from 'lucide-react'
 import { api } from '../api/client'
 import type { Session, SessionDraft, StudyType } from '../api/types'
 import { QuickLog } from '../components/QuickLog'
 import { useAsync } from '../lib/hooks'
 import {
-  addDays, formatDate, formatMinutes, formatTime, localDateTimeToISO, newRequestId, STUDY_TYPE_LABEL, toISODate,
+  addDays, formatDate, formatDateTime, formatMinutes, formatTime, localDateTimeToISO, newRequestId, parseISODate, STUDY_TYPE_LABEL, toISODate, toTimeInput,
 } from '../lib/format'
 import { Badge, Button, Card, EmptyState, ErrorBanner, Field, Loading, Modal, PageHeader } from '../components/ui'
 import { SubjectDot } from '../components/StatusBadges'
@@ -13,6 +13,8 @@ import { SubjectTopicSelect } from '../components/SubjectTopicSelect'
 import { emptyOutcome, OutcomeFields, outcomePayload, type OutcomeForm } from '../components/OutcomeFields'
 
 const RANGE_DAYS = 30
+/** Bu kadar saattir açık kronometre büyük ihtimalle unutulmuştur: bitirirken uyarılır. */
+const FORGOTTEN_HOURS = 4
 
 export default function SessionsPage() {
   const [range] = useState(() => {
@@ -25,6 +27,7 @@ export default function SessionsPage() {
   const topics = useAsync(() => api.topics())
   const [manualOpen, setManualOpen] = useState(false)
   const [draft, setDraft] = useState<SessionDraft | null>(null)
+  const [edit, setEdit] = useState<Session | null>(null)
   const aiStatus = useAsync(api.aiStatus)
   const [error, setError] = useState<string | null>(null)
 
@@ -80,7 +83,10 @@ export default function SessionsPage() {
                     {s.questionsSolved ? `${s.questionsSolved} soru · ${s.correctCount ?? 0}D ${s.wrongCount ?? 0}Y ${s.blankCount ?? 0}B` : ''}
                   </span>
                   <span className="text-xs text-slate-400">{s.source === 'TIMER' ? 'Kronometre' : 'Manuel'}</span>
-                  <button onClick={() => remove(s)} className="ml-auto rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-slate-800" aria-label="Sil">
+                  <button onClick={() => { setEdit(s); setManualOpen(true) }} className="ml-auto rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100" aria-label="Düzenle">
+                    <Pencil size={14} />
+                  </button>
+                  <button onClick={() => remove(s)} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-slate-800" aria-label="Sil">
                     <Trash2 size={14} />
                   </button>
                 </li>
@@ -90,8 +96,8 @@ export default function SessionsPage() {
         ))}
       </div>
 
-      <ManualModal open={manualOpen} draft={draft} subjects={subjects.data ?? []} topics={topics.data ?? []}
-        onClose={() => { setManualOpen(false); setDraft(null) }} onSaved={async () => { setManualOpen(false); setDraft(null); await reloadAll() }} />
+      <ManualModal open={manualOpen} draft={draft} edit={edit} subjects={subjects.data ?? []} topics={topics.data ?? []}
+        onClose={() => { setManualOpen(false); setDraft(null); setEdit(null) }} onSaved={async () => { setManualOpen(false); setDraft(null); setEdit(null); await reloadAll() }} />
     </>
   )
 }
@@ -183,13 +189,29 @@ function StopModal({ open, session, onClose, onSaved }: { open: boolean; session
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => { if (open) { setF(emptyOutcome); setError(null) } }, [open])
+  // Bitiş "şimdi" gelir; kronometre açık unutulduysa kullanıcı gerçek saati yazar.
+  const [end, setEnd] = useState({ date: '', time: '' })
+  const [endTouched, setEndTouched] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    const now = new Date().toISOString()
+    setF(emptyOutcome)
+    setError(null)
+    setEnd({ date: toISODate(new Date()), time: toTimeInput(now) })
+    setEndTouched(false)
+  }, [open])
+
+  const hours = (Date.now() - new Date(session.startedAt).getTime()) / 3_600_000
+  const changeEnd = (e: Partial<typeof end>) => { setEnd({ ...end, ...e }); setEndTouched(true) }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     try {
-      await api.stopTimer(session.id, { ...outcomePayload(f), markTaskDone: markDone })
+      await api.stopTimer(session.id, {
+        ...outcomePayload(f), markTaskDone: markDone, endedAt: endTouched ? localDateTimeToISO(end.date, end.time) : null,
+      })
       onSaved()
     } catch (err) {
       setError((err as Error).message)
@@ -202,6 +224,13 @@ function StopModal({ open, session, onClose, onSaved }: { open: boolean; session
     <Modal open={open} title="Oturumu bitir" onClose={onClose}>
       <form onSubmit={submit} className="grid grid-cols-2 gap-4">
         <div className="col-span-2"><ErrorBanner message={error} /></div>
+        {hours >= FORGOTTEN_HOURS && !endTouched && (
+          <div className="col-span-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+            Kronometre {Math.floor(hours)} saattir açık. Unuttuysan aşağıya çalışmayı gerçekten bitirdiğin zamanı yaz.
+          </div>
+        )}
+        <Field label="Bitiş günü"><input type="date" value={end.date} min={toISODate(new Date(session.startedAt))} max={toISODate(new Date())} onChange={(e) => changeEnd({ date: e.target.value })} required /></Field>
+        <Field label="Bitiş saati" hint={`Başlangıç: ${formatDateTime(session.startedAt)}`}><input type="time" value={end.time} onChange={(e) => changeEnd({ time: e.target.value })} required /></Field>
         <OutcomeFields f={f} onChange={setF} />
         {session.taskId && (
           <label className="col-span-2 flex items-center gap-2 text-sm">
@@ -217,8 +246,22 @@ function StopModal({ open, session, onClose, onSaved }: { open: boolean; session
   )
 }
 
-function ManualModal({ open, draft, subjects, topics, onClose, onSaved }: {
-  open: boolean; draft?: SessionDraft | null; subjects: Parameters<typeof SubjectTopicSelect>[0]['subjects']
+/**
+ * Tarih + saatlerden başlangıç/bitiş anı. Bitiş başlangıçtan küçükse gece yarısını geçmiş demektir: bitiş ertesi gündür.
+ * Düzenlemede dokunulmayan saatin saniyesi korunur; yoksa not düzeltmek bile süreyi 1 dk kaydırabilirdi.
+ */
+function sessionTimes(f: { date: string; start: string; end: string }, edit?: Session | null) {
+  const endDate = f.end < f.start ? toISODate(addDays(parseISODate(f.date), 1)) : f.date
+  const keep = (iso: string, original?: string | null) =>
+    original && Math.floor(new Date(original).getTime() / 60_000) === Math.floor(new Date(iso).getTime() / 60_000) ? original : iso
+  return {
+    startedAt: keep(localDateTimeToISO(f.date, f.start), edit?.startedAt),
+    endedAt: keep(localDateTimeToISO(endDate, f.end), edit?.endedAt),
+  }
+}
+
+function ManualModal({ open, draft, edit, subjects, topics, onClose, onSaved }: {
+  open: boolean; draft?: SessionDraft | null; edit?: Session | null; subjects: Parameters<typeof SubjectTopicSelect>[0]['subjects']
   topics: Parameters<typeof SubjectTopicSelect>[0]['topics']; onClose: () => void; onSaved: () => void
 }) {
   const [f, setF] = useState({ subjectId: null as number | null, topicId: null as number | null, date: '', start: '', end: '', studyType: 'PRACTICE' as StudyType })
@@ -231,9 +274,15 @@ function ManualModal({ open, draft, subjects, topics, onClose, onSaved }: {
 
   useEffect(() => {
     if (!open) return
-    if (draft) {
+    const s = (v: number | null) => (v == null ? '' : String(v))
+    if (edit) {
+      const end = edit.endedAt ?? edit.startedAt
+      setF({ subjectId: edit.subjectId, topicId: edit.topicId, date: toISODate(new Date(edit.startedAt)), start: toTimeInput(edit.startedAt),
+        end: toTimeInput(end), studyType: edit.studyType })
+      setO({ breakMinutes: String(edit.breakMinutes), questionsSolved: s(edit.questionsSolved), correctCount: s(edit.correctCount),
+        wrongCount: s(edit.wrongCount), blankCount: s(edit.blankCount), selfRating: s(edit.selfRating), notes: edit.notes ?? '' })
+    } else if (draft) {
       // Yapay zekâ taslağı: alanlar dolu gelir, kullanıcı kontrol eder.
-      const s = (v: number | null) => (v == null ? '' : String(v))
       setF({ subjectId: draft.subjectId, topicId: draft.topicId, date: draft.date, start: draft.startTime?.slice(0, 5) ?? '',
         end: draft.endTime?.slice(0, 5) ?? '', studyType: draft.studyType })
       setO({ breakMinutes: String(draft.breakMinutes), questionsSolved: s(draft.questionsSolved), correctCount: s(draft.correctCount),
@@ -244,16 +293,17 @@ function ManualModal({ open, draft, subjects, topics, onClose, onSaved }: {
     }
     setRequestId(newRequestId())
     setError(null)
-  }, [open, draft])
+  }, [open, draft, edit])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     try {
-      await api.createSession({
-        clientRequestId: requestId, subjectId: f.subjectId, topicId: f.topicId, studyType: f.studyType,
-        startedAt: localDateTimeToISO(f.date, f.start), endedAt: localDateTimeToISO(f.date, f.end), ...outcomePayload(o),
-      })
+      const body = {
+        subjectId: f.subjectId, topicId: f.topicId, studyType: f.studyType, ...sessionTimes(f, edit), ...outcomePayload(o),
+      }
+      if (edit) await api.updateSession(edit.id, body)
+      else await api.createSession({ clientRequestId: requestId, ...body })
       onSaved()
     } catch (err) {
       setError((err as Error).message)
@@ -263,7 +313,7 @@ function ManualModal({ open, draft, subjects, topics, onClose, onSaved }: {
   }
 
   return (
-    <Modal open={open} title={draft ? 'Taslağı kontrol et ve kaydet' : 'Manuel çalışma kaydı'} onClose={onClose}>
+    <Modal open={open} title={edit ? 'Çalışma kaydını düzenle' : draft ? 'Taslağı kontrol et ve kaydet' : 'Manuel çalışma kaydı'} onClose={onClose}>
       <form onSubmit={submit} className="grid grid-cols-2 gap-4">
         <div className="col-span-2"><ErrorBanner message={error} /></div>
         {draft && (
@@ -281,7 +331,7 @@ function ManualModal({ open, draft, subjects, topics, onClose, onSaved }: {
           </select>
         </Field>
         <Field label="Başlangıç"><input type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} required /></Field>
-        <Field label="Bitiş"><input type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} required /></Field>
+        <Field label="Bitiş" hint={f.start && f.end && f.end < f.start ? 'Ertesi gün biter.' : undefined}><input type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} required /></Field>
         <OutcomeFields f={o} onChange={setO} />
         <div className="col-span-2 flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Vazgeç</Button>

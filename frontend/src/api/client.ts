@@ -140,7 +140,7 @@ export const api = {
   activeTimer: () => get<Session | undefined>('/sessions/timer/active'),
   startTimer: (s: { clientRequestId: string; subjectId: number | null; topicId: number | null; taskId?: number | null; studyType: StudyType }) =>
     post<Session>('/sessions/timer/start', s),
-  stopTimer: (id: number, o: SessionOutcome & { markTaskDone?: boolean }) => post<Session>(`/sessions/${id}/stop`, o),
+  stopTimer: (id: number, o: SessionOutcome & { endedAt?: string | null; markTaskDone?: boolean }) => post<Session>(`/sessions/${id}/stop`, o),
 
   examTypes: () => get<ExamType[]>('/exam-types'),
   createExamType: (t: Omit<ExamType, 'id'>) => post<ExamType>('/exam-types', t),

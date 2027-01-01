@@ -122,7 +122,7 @@ export default function DashboardPage() {
         </Card>
 
         <Card title="Deneme net gelişimi" action={<Link to="/exams" className="text-xs font-medium text-blue-600 hover:underline">Denemeler</Link>}>
-          {d.netTrend.length < 2 ? <EmptyState title="Grafik için en az 2 deneme gerekli" /> : (
+          {d.netTrend.length < 2 ? <EmptyState title="Grafik için aynı türde en az 2 deneme gerekli" /> : (
             <NetTrendChart data={d.netTrend.map((p) => ({ label: formatDate(p.date), tooltip: `${p.name} · ${formatDate(p.date)}`, net: p.net }))} />
           )}
         </Card>

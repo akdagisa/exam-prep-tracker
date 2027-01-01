@@ -40,7 +40,7 @@ public final class DashboardDtos {
             List<TopicResponse> reviewDue,
             List<TaskResponse> todayTasks,
             MockExamResponse lastExam,
-            /** Son deneme ile bir önceki arasındaki toplam net farkı; iki deneme yoksa null. */
+            /** Son deneme ile aynı türdeki bir önceki arasındaki toplam net farkı; öncesi yoksa null. */
             BigDecimal netChange,
             List<NetPoint> netTrend,
             List<DayPoint> thisWeekDaily,

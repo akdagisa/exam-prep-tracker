@@ -21,7 +21,9 @@ export default function ExamsPage() {
 
   const list = exams.data ?? [] // yeniden eskiye
   const last = list[0]
-  const prev = list[1]
+  // Yalnızca aynı sınav türü karşılaştırılır: branş denemesi ile genel denemenin neti kıyaslanamaz.
+  const sameType = last ? list.filter((e) => e.examTypeId === last.examTypeId) : []
+  const prev = sameType[1]
 
   const compare = useMemo(() => {
     if (!last) return []
@@ -68,9 +70,9 @@ export default function ExamsPage() {
       {exams.loading && !exams.data ? <Loading /> : list.length > 0 && (
         <>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card title="Toplam net gelişimi">
-              {list.length < 2 ? <EmptyState title="Grafik için en az 2 deneme gerekli" /> : (
-                <NetTrendChart data={[...list].reverse().map((e) => ({ label: formatDate(e.examDate), tooltip: `${e.name} · ${formatDate(e.examDate)}`, net: Number(e.totalNet) }))} />
+            <Card title={`Toplam net gelişimi · ${last.examTypeName}`}>
+              {sameType.length < 2 ? <EmptyState title="Grafik için aynı türde en az 2 deneme gerekli" /> : (
+                <NetTrendChart data={[...sameType].reverse().map((e) => ({ label: formatDate(e.examDate), tooltip: `${e.name} · ${formatDate(e.examDate)}`, net: Number(e.totalNet) }))} />
               )}
             </Card>
             <Card title={prev ? 'Ders bazında: son deneme ve önceki' : 'Ders bazında net (son deneme)'}>
@@ -102,7 +104,7 @@ export default function ExamsPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {list.map((e, i) => {
-                    const older = list[i + 1]
+                    const older = list.slice(i + 1).find((o) => o.examTypeId === e.examTypeId)
                     const delta = older ? Number(e.totalNet) - Number(older.totalNet) : null
                     return (
                       <tr key={e.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">

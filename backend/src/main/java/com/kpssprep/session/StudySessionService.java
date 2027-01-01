@@ -125,7 +125,10 @@ public class StudySessionService {
         if (s.getStatus() != SessionStatus.RUNNING) {
             throw new ConflictException("Bu oturum zaten tamamlanmış.");
         }
-        Instant end = clock.instant();
+        Instant end = req.endedAt() != null ? req.endedAt() : clock.instant();
+        if (req.endedAt() != null && !end.isAfter(s.getStartedAt())) {
+            throw new BusinessRuleException("Bitiş zamanı başlangıçtan sonra olmalı.");
+        }
         if (Duration.between(s.getStartedAt(), end).compareTo(MIN_SESSION) < 0) {
             throw new BusinessRuleException("1 dakikadan kısa oturum kaydedilmez. İsterseniz oturumu silebilirsiniz.");
         }
@@ -182,7 +185,7 @@ public class StudySessionService {
         }
         Duration length = Duration.between(start, end);
         if (length.compareTo(MAX_SESSION) > 0) {
-            throw new BusinessRuleException("Tek bir oturum 16 saatten uzun olamaz. Lütfen bölerek girin.");
+            throw new BusinessRuleException("Tek bir oturum 16 saatten uzun olamaz. Bitiş saatini düzeltin ya da bölerek girin.");
         }
         int breaks = breakMinutes == null ? 0 : breakMinutes;
         if (Duration.ofMinutes(breaks).compareTo(length) >= 0) {

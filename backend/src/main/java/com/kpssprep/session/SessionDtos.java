@@ -91,6 +91,8 @@ public final class SessionDtos {
     }
 
     public record StopTimerRequest(
+            /** Boşsa "şimdi". Kronometre açık unutulduysa gerçek bitiş zamanı buraya yazılır. */
+            Instant endedAt,
             @PositiveOrZero Integer breakMinutes,
             @PositiveOrZero Integer questionsSolved,
             @PositiveOrZero Integer correctCount,

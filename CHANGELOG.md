@@ -2,6 +2,12 @@
 
 Main steps of the project, by date. Details are in the commit history.
 
+## 2027-01-02
+- A study timer left running can be finished with the real end time
+- Saved study sessions can be edited
+- Mock exams are compared only with exams of the same type
+- "Page not found" screen for unknown addresses
+
 ## 2026-12-27
 - Error messages for timer cancel and calendar deletes that used to fail silently
 - Remaining English interface texts translated into Turkish

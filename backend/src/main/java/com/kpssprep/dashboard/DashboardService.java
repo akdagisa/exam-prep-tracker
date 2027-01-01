@@ -72,9 +72,11 @@ public class DashboardService {
 
         List<MockExamResponse> examList = exams.list(); // yeniden eskiye
         MockExamResponse last = examList.isEmpty() ? null : examList.get(0);
-        BigDecimal netChange = examList.size() < 2 ? null
-                : examList.get(0).totalNet().subtract(examList.get(1).totalNet());
-        List<NetPoint> trend = new ArrayList<>(examList.stream().limit(NET_TREND_SIZE)
+        // Yalnızca son denemeyle aynı türdekiler karşılaştırılır: branş denemesi ile genel denemenin neti kıyaslanamaz.
+        List<MockExamResponse> comparable = sameTypeAsLatest(examList);
+        BigDecimal netChange = comparable.size() < 2 ? null
+                : comparable.get(0).totalNet().subtract(comparable.get(1).totalNet());
+        List<NetPoint> trend = new ArrayList<>(comparable.stream().limit(NET_TREND_SIZE)
                 .map(e -> new NetPoint(e.id(), e.name(), e.examDate(), e.totalNet()))
                 .toList());
         Collections.reverse(trend); // grafik için eskiden yeniye
@@ -92,6 +94,13 @@ public class DashboardService {
                 stats.dailyMinutes(week.start(), week.endExclusive()),
                 stats.weeklyTrend(WEEKLY_TREND_SIZE),
                 upcoming, nextKpss);
+    }
+
+    /** Yeniden eskiye sıralı listeden, en yeni denemeyle aynı sınav türünde olanlar (sıra korunur). */
+    static List<MockExamResponse> sameTypeAsLatest(List<MockExamResponse> newestFirst) {
+        if (newestFirst.isEmpty()) return List.of();
+        Long typeId = newestFirst.getFirst().examTypeId();
+        return newestFirst.stream().filter(e -> typeId.equals(e.examTypeId())).toList();
     }
 
     static int goalPercent(long minutes, int goalMinutes) {

@@ -15,6 +15,7 @@ import AnalysisPage from './pages/AnalysisPage'
 import CalendarPage from './pages/CalendarPage'
 import ReportsPage from './pages/ReportsPage'
 import CoachPage from './pages/CoachPage'
+import NotFoundPage from './pages/NotFoundPage'
 
 // Demo tek HTML dosyası olarak yayınlanır: sunucu yönlendirmesi olmadığı için hash tabanlı router.
 const Router = IS_DEMO ? HashRouter : BrowserRouter
@@ -36,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="reports" element={<ReportsPage />} />
           <Route path="coach" element={<CoachPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </Router>
