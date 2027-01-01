@@ -332,6 +332,19 @@ class ApiIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from study_task where auto_planned and status = 'CARRIED_OVER'", Integer.class)).isZero();
         postJson("/api/plan/undo", "{}").andExpect(status().isBadRequest());
 
+        // Denemede eksik işaretlenen bitmiş konuya 60 dakika soru çözümü eklenir.
+        long done = idOf(postJson("/api/subjects/" + subject + "/topics", """
+                {"name":"Bitmiş Konu","status":"COMPLETED"}""").andExpect(status().isCreated()));
+        long typeId = idOf(postJson("/api/exam-types", """
+                {"name":"Plan Testi","wrongsPerCorrect":4}""").andExpect(status().isCreated()));
+        postJson("/api/mock-exams", """
+                {"name":"Eksikli deneme","examDate":"2026-12-18","examTypeId":%d,
+                 "results":[{"subjectId":%d,"correctCount":5,"wrongCount":5,"blankCount":0}],"weakTopicIds":[%d]}"""
+                .formatted(typeId, subject, done)).andExpect(status().isCreated());
+        postJson("/api/plan/refresh?force=true", "{}").andExpect(jsonPath("$.changed").value(true));
+        assertThat(jdbc.queryForObject("select sum(planned_minutes) from study_task where auto_planned and study_type = 'PRACTICE' and topic_id = " + done,
+                Integer.class)).isEqualTo(60);
+
         postJson("/api/plan/pause", "{}").andExpect(jsonPath("$.pausedOn").value("2026-12-18"));
         assertThat(jdbc.queryForObject("select count(*) from study_task where auto_planned and status = 'PLANNED'", Integer.class)).isZero();
         postJson("/api/plan/refresh?force=true", "{}").andExpect(jsonPath("$.changed").value(false));

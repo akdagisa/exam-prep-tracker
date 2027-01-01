@@ -47,6 +47,21 @@ class PlanSummaryTest {
     }
 
     @Test
+    void reviewPushedLater_isNotCalledHard() {
+        List<TaskRow> before = List.of(task(WED, 2, StudyType.REVIEW));
+        List<TaskRow> after = List.of(task(WED.plusDays(2), 2, StudyType.REVIEW));
+        assertThat(PlanSummary.lines(List.of(), before, before, after, Map.of(2L, topic(2, "NEEDS_REVISION")), WED))
+                .containsExactly("1 konunun günü değişti.");
+    }
+
+    @Test
+    void weakTopicFromExam_isExplained() {
+        List<TaskRow> after = List.of(task(WED.plusDays(1), 4, StudyType.PRACTICE));
+        assertThat(PlanSummary.lines(List.of(), List.of(), List.of(), after, Map.of(4L, topic(4, "COMPLETED")), WED))
+                .contains("Denemede eksik işaretlediğin Konu 4 için soru çözümü eklendi: 4 Şubat Perşembe.");
+    }
+
+    @Test
     void nothingChanged_nothingToSay() {
         List<TaskRow> same = List.of(task(WED, 1, StudyType.LEARNING));
         assertThat(PlanSummary.lines(List.of(), same, List.of(), same, Map.of(), WED)).isEmpty();

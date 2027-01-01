@@ -411,6 +411,8 @@ export interface Plan {
   finishedTopics: number
   totalTopics: number
   forecast: PlanForecast
+  /** İki haftadan kısa geçmişte null. */
+  tempo: { percent: number; plannedMinutes: number; actualMinutes: number; finish: string | null; onTime: boolean } | null
   detailUntil: string
   nextWeeks: { start: string; minutes: number; reviews: number; topics: { id: number; name: string; subjectName: string; subjectColor: string }[] }[]
   toConfirm: ConfirmTopic[]

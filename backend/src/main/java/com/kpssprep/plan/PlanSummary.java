@@ -49,8 +49,17 @@ final class PlanSummary {
         }
         for (TaskRow t : after) {
             TopicRow topic = topics.get(t.topicId());
+            if (t.type() == StudyType.PRACTICE && topic != null && topic.finished()
+                    && before.stream().noneMatch(b -> b.topicId() == t.topicId() && b.type() == StudyType.PRACTICE) && told.add(t.topicId())) {
+                out.add("Denemede eksik işaretlediğin " + t.topicName() + " için soru çözümü eklendi: " + day(t.date(), today) + ".");
+            }
+        }
+
+        for (TaskRow t : after) {
+            TopicRow topic = topics.get(t.topicId());
             if (t.type() == StudyType.REVIEW && topic != null && "NEEDS_REVISION".equals(topic.status())
-                    && !t.date().equals(firstBefore.get(t.topicId())) && told.add(t.topicId())) {
+                    // Yalnızca tekrar öne geldiyse: günü ileri kayan tekrar "zorladı" demek değildir.
+                    && before.stream().noneMatch(b -> b.topicId() == t.topicId() && b.type() == StudyType.REVIEW && !b.date().isAfter(t.date())) && told.add(t.topicId())) {
                 out.add(t.topicName() + " tekrarda zorladı. Yeni tekrar: " + day(t.date(), today) + ".");
             }
         }

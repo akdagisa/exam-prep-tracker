@@ -10,9 +10,11 @@ import com.kpssprep.plan.PlanDtos.ConfirmTopic;
 import com.kpssprep.plan.PlanDtos.Forecast;
 import com.kpssprep.plan.PlanDtos.PlanRequest;
 import com.kpssprep.plan.PlanDtos.PlanResponse;
+import com.kpssprep.plan.PlanDtos.Tempo;
 import com.kpssprep.plan.PlanDtos.TopicRef;
 import com.kpssprep.plan.PlanDtos.WeekResponse;
 import com.kpssprep.plan.PlanEngine.Block;
+import com.kpssprep.plan.PlanEngine.Boost;
 import com.kpssprep.plan.PlanEngine.Input;
 import com.kpssprep.plan.PlanEngine.Learn;
 import com.kpssprep.plan.PlanEngine.Result;
@@ -31,10 +33,12 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Çalışma planı: konuları {@link PlanEngine} ile dağıtır, yalnızca önündeki iki haftayı göreve çevirir.
@@ -44,6 +48,11 @@ import java.util.stream.Collectors;
 public class PlanService {
 
     private static final int NEXT_WEEKS = 6;
+    /** Denemede eksik çıkan bitmiş konuya ayrılan soru çözümü. */
+    private static final int BOOST_MINUTES = 60;
+    private static final int TEMPO_DAYS = 28;
+    /** Bundan kısa geçmişten tempo çıkarmak yanıltır. */
+    private static final int MIN_TEMPO_DAYS = 14;
     private static final LocalDate EVER = LocalDate.of(2000, 1, 1);
     private static final LocalDate FOREVER = LocalDate.of(9999, 1, 1);
 
@@ -213,6 +222,8 @@ public class PlanService {
         LocalDate from = p.startDate().isAfter(today) ? p.startDate() : today;
         List<Learn> learn = new ArrayList<>();
         List<Review> reviews = new ArrayList<>();
+        List<Boost> boosts = new ArrayList<>();
+        Map<Long, Integer> weak = store.practiceSinceWeak(user, today, settings.zone());
         Map<Long, Integer> finished = new HashMap<>();
         Map<Long, Integer> total = new HashMap<>();
         for (TopicRow t : store.topics(user, today, settings.zone())) {
@@ -223,12 +234,13 @@ public class PlanService {
                 if (t.nextReviewOn() != null && !t.reviewReserved()) {
                     reviews.add(new Review(t.id(), t.subjectId(), t.nextReviewOn(), t.reviewStage()));
                 }
+                if (weak.containsKey(t.id())) boosts.add(new Boost(t.id(), t.subjectId(), BOOST_MINUTES - weak.get(t.id())));
             } else {
                 learn.add(new Learn(t.id(), t.subjectId(), need(p, t), t.studied() + t.reserved(), t.priority(),
-                        "IN_PROGRESS".equals(t.status())));
+                        "IN_PROGRESS".equals(t.status()), weak.containsKey(t.id())));
             }
         }
-        return new Input(from, detailUntil(from), p.days(), p.reviewMinutes(), store.occupied(user, today), learn, reviews, finished, total);
+        return new Input(from, detailUntil(from), p.days(), p.reviewMinutes(), store.occupied(user, today), learn, reviews, boosts, finished, total);
     }
 
     private static int need(StudyPlan p, TopicRow t) {
@@ -259,7 +271,7 @@ public class PlanService {
                         p.mediumMinutes(), p.lowMinutes(), p.reviewMinutes(),
                         all.stream().filter(t -> !t.inPlan()).map(TopicRow::id).collect(Collectors.toSet())),
                 (int) inPlan.stream().filter(TopicRow::finished).count(), inPlan.size(),
-                forecast(p, in, r), in.detailUntil(),
+                forecast(p, in, r), tempo(user, p, in, today), in.detailUntil(),
                 r.weeks().stream().filter(w -> w.start().isAfter(in.detailUntil())).limit(NEXT_WEEKS)
                         .map(w -> new WeekResponse(w.start(), w.minutes(), w.reviews(), w.newTopicIds().stream().map(byId::get)
                                 .map(t -> new TopicRef(t.id(), t.name(), t.subjectName(), t.subjectColor())).toList()))
@@ -272,6 +284,20 @@ public class PlanService {
     private static Forecast forecast(StudyPlan p, Input in, Result r) {
         boolean onTime = r.finish() != null && !r.finish().isAfter(p.targetDate());
         return new Forecast(r.finish(), onTime, p.weeklyMinutes(), onTime ? null : PlanEngine.requiredWeeklyMinutes(in, p.targetDate()));
+    }
+
+    /** Gerçek tempo: plan en az iki haftadır sürüyorsa hesaplanır; verilen ara hesaba girmez. */
+    private Tempo tempo(long user, StudyPlan p, Input in, LocalDate today) {
+        if (p.paused()) return null;
+        LocalDate from = Stream.of(p.startDate(), today.minusDays(TEMPO_DAYS), p.resumedOn()).filter(Objects::nonNull).max(LocalDate::compareTo).orElseThrow();
+        if (from.plusDays(MIN_TEMPO_DAYS).isAfter(today)) return null;
+        int planned = 0;
+        for (LocalDate d = from; d.isBefore(today); d = d.plusDays(1)) planned += p.days()[d.getDayOfWeek().getValue() - 1];
+        if (planned == 0) return null;
+        int actual = store.workedMinutes(user, from, today.minusDays(1), settings.zone());
+        int percent = (int) Math.round(actual * 100.0 / planned);
+        LocalDate finish = PlanEngine.run(in.withDayMinutes(PlanEngine.scaled(p.days(), Math.min(percent, 200)))).finish();
+        return new Tempo(percent, planned, actual, finish, finish != null && !finish.isAfter(p.targetDate()));
     }
 
     private static StudyPlan toPlan(PlanRequest r, LocalDate today) {

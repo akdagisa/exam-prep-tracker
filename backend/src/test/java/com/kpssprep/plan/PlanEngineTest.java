@@ -23,11 +23,11 @@ class PlanEngineTest {
     private static final int[] DAYS = {90, 0, 80, 0, 80, 110, 0}; // haftada 6 saat
 
     private static Learn topic(long id, long subject, int done, boolean started) {
-        return new Learn(id, subject, 150, done, Priority.MEDIUM, started);
+        return new Learn(id, subject, 150, done, Priority.MEDIUM, started, false);
     }
 
     private static Input input(List<Learn> topics, List<Review> reviews, Map<LocalDate, Integer> occupied) {
-        return new Input(MON, MON.plusDays(13), DAYS, 30, occupied, topics, reviews, Map.of(),
+        return new Input(MON, MON.plusDays(13), DAYS, 30, occupied, topics, reviews, List.of(), Map.of(),
                 topics.stream().collect(Collectors.toMap(Learn::subjectId, t -> 1, Integer::sum)));
     }
 
@@ -96,5 +96,16 @@ class PlanEngineTest {
         Result r = PlanEngine.run(input(List.of(), List.of(new Review(5, 1, MON.plusDays(3), 1)), Map.of()));
         assertThat(r.finish()).isEqualTo(MON);
         assertThat(r.blocks()).extracting(Block::type).containsOnly(StudyType.REVIEW);
+    }
+
+    @Test
+    void weakInExam_finishedTopicGetsPractice_unfinishedTopicComesFirst() {
+        List<Learn> topics = List.of(topic(1, 1, 0, false), new Learn(2, 2, 150, 0, Priority.LOW, false, true));
+        Input in = new Input(MON, MON.plusDays(13), DAYS, 30, Map.of(), topics, List.of(), List.of(new PlanEngine.Boost(7, 3, 60), new PlanEngine.Boost(8, 3, 0)),
+                Map.of(), Map.of(1L, 1, 2L, 1, 3L, 2));
+        List<Block> blocks = PlanEngine.run(in).blocks();
+        assertThat(blocks.get(0)).isEqualTo(new Block(MON, 7, 3, StudyType.PRACTICE, 60));
+        assertThat(blocks.get(1).topicId()).isEqualTo(2);
+        assertThat(blocks).noneMatch(b -> b.topicId() == 8); // zaten yeterince çözülmüş
     }
 }

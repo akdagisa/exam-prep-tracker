@@ -21,7 +21,7 @@ A full-stack web application for planning and tracking exam preparation: study p
 - **Frontend:** React 19, TypeScript, Tailwind CSS; works on desktop and phone, installable as a PWA
 - **Security:** login with BCrypt-hashed passwords, login throttling, invite-only accounts, per-user data isolation
 - **Local AI:** an optional study coach and free-text study logging through Ollama, using read-only tools
-- **Tests:** 150 tests with JUnit 5, Mockito and Testcontainers
+- **Tests:** 166 tests with JUnit 5, Mockito and Testcontainers
 - **Deployment:** Docker image, deployed on Render
 
 Personal learning project, developed with AI assistance. The first exam it supports is KPSS, the Turkish public personnel selection exam.
@@ -79,8 +79,8 @@ Mimari: **modüler monolith** (package-by-feature). Ayrıntılar: [docs/02-syste
 | Phase 5 — Test genişletme | ⏳ |
 
 **Neler doğrulandı?**
-- **Backend testleri:** 150 test (birim, web katmanı ve gerçek PostgreSQL ile çalışan Testcontainers testleri).
-- **Veritabanı geçişleri:** V1 → V3, V4 → V5, V5 → V6 ve V6 → V7 geçişleri, içinde veri olan veritabanında kayıt kaybı olmadan denendi.
+- **Backend testleri:** 166 test (birim, web katmanı ve gerçek PostgreSQL ile çalışan Testcontainers testleri).
+- **Veritabanı geçişleri:** V1 → V3, V4 → V5, V5 → V6, V6 → V7 ve V7 → V8 geçişleri, içinde veri olan veritabanında kayıt kaybı olmadan denendi.
 - **Arayüz:** `tsc` ve `vite build` temiz; sayfalar açık ve koyu temada, giriş ve hesap işlemleri bilgisayar ve telefon boyutunda gerçek tarayıcıda denendi.
 - **Sunucu paketi:** 0,1 işlemci ve 512 MB sınırıyla denendi (en yüksek bellek 228 MB).
 - **Bulut aracı:** sertifika doğrulamalı bağlantıyla PostgreSQL 18'e karşı denendi.

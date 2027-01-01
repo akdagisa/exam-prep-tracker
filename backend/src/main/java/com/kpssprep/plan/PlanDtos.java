@@ -31,6 +31,10 @@ public final class PlanDtos {
     public record Forecast(LocalDate finish, boolean onTime, int weeklyMinutes, Integer requiredWeeklyMinutes) {
     }
 
+    /** Son 4 haftada planlanan sürenin yüzde kaçı çalışıldı ve böyle giderse konular ne zaman biter. */
+    public record Tempo(int percent, int plannedMinutes, int actualMinutes, LocalDate finish, boolean onTime) {
+    }
+
     public record TopicRef(long id, String name, String subjectName, String subjectColor) {
     }
 
@@ -48,7 +52,7 @@ public final class PlanDtos {
     public record RefreshResult(boolean changed) {
     }
 
-    public record PlanResponse(PlanRequest settings, int finishedTopics, int totalTopics, Forecast forecast,
+    public record PlanResponse(PlanRequest settings, int finishedTopics, int totalTopics, Forecast forecast, Tempo tempo,
                                LocalDate detailUntil, List<WeekResponse> nextWeeks, List<ConfirmTopic> toConfirm,
                                LocalDate pausedOn, ChangeResponse change) {
     }

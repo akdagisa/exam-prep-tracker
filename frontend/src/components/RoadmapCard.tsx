@@ -104,6 +104,14 @@ function Roadmap({ plan, topics, onEdit, onChanged }: { plan: Plan; topics: Topi
         </div>
       </div>
       <ForecastNote forecast={plan.forecast} target={plan.settings.targetDate} className="mt-4" />
+      {plan.tempo && (
+        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+          <span className="mr-2"><Badge tone={plan.tempo.onTime ? 'green' : 'amber'}>Tempon %{plan.tempo.percent}</Badge></span>
+          Son haftalarda planladığın {formatMinutes(plan.tempo.plannedMinutes)} sürenin {formatMinutes(plan.tempo.actualMinutes)} kadarını çalıştın.{' '}
+          {plan.tempo.finish ? <>Böyle giderse konular <b>{formatDate(plan.tempo.finish, LONG)}</b> günü biter{plan.tempo.onTime ? '.' : '; hedefinden sonra.'}</>
+            : 'Bu tempoyla bitiş tarihi hesaplanamıyor. Günlük süreyi gerçekten ayırabildiğin kadara indirmeyi dene.'}
+        </p>
+      )}
 
       {plan.toConfirm.length > 0 && (
         <div className="mt-4 rounded-lg border border-slate-200 p-3 dark:border-slate-700">

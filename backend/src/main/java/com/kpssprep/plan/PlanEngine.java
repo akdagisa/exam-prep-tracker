@@ -20,7 +20,8 @@ import java.util.TreeMap;
 /**
  * Konuları günlere dağıtan kurallar (saf sınıf: DB/Spring yok). Aynı girdi her zaman aynı planı verir.
  *
- * Her gün sırayla: 1) tekrarı gelenler (haftanın en fazla yarısı), 2) yeni konular. Aynı anda en fazla iki konu
+ * Her gün sırayla: 1) tekrarı gelenler (haftanın en fazla yarısı), 2) denemede eksik çıkan konulara
+ * soru çözümü, 3) yeni konular. Aynı anda en fazla iki konu
  * işlenir ve mümkünse farklı derslerden seçilir; böylece dersler dönüşümlü ilerler.
  */
 final class PlanEngine {
@@ -35,19 +36,24 @@ final class PlanEngine {
     }
 
     /** need: konunun toplam süresi, done: şimdiye kadar çalışılan. Liste ders ve konu sırasına göre gelmelidir. */
-    record Learn(long topicId, long subjectId, int need, int done, Priority priority, boolean started) {
+    record Learn(long topicId, long subjectId, int need, int done, Priority priority, boolean started,
+                 boolean weak) {
         int left() { return need - done; }
     }
 
     record Review(long topicId, long subjectId, LocalDate due, int stage) {
     }
 
+    /** Denemede eksik işaretlenen bitmiş konuya eklenecek soru çözümü. */
+    record Boost(long topicId, long subjectId, int minutes) {
+    }
+
     /** finished/total: ders başına biten ve toplam konu sayısı. occupied: o gün zaten dolu olan dakika. */
     record Input(LocalDate from, LocalDate detailUntil, int[] dayMinutes, int reviewMinutes, Map<LocalDate, Integer> occupied,
-                 List<Learn> topics, List<Review> reviews, Map<Long, Integer> finished, Map<Long, Integer> total) {
+                 List<Learn> topics, List<Review> reviews, List<Boost> boosts, Map<Long, Integer> finished, Map<Long, Integer> total) {
 
         Input withDayMinutes(int[] minutes) {
-            return new Input(from, detailUntil, minutes, reviewMinutes, occupied, topics, reviews, finished, total);
+            return new Input(from, detailUntil, minutes, reviewMinutes, occupied, topics, reviews, boosts, finished, total);
         }
     }
 
@@ -88,6 +94,7 @@ final class PlanEngine {
         List<Learn> waiting = new ArrayList<>(in.topics().stream().filter(t -> t.left() >= MIN_BLOCK).toList());
         List<Active> active = new ArrayList<>();
         List<Review> reviews = new ArrayList<>(in.reviews());
+        List<Boost> boosts = new ArrayList<>(in.boosts().stream().filter(b -> b.minutes() >= MIN_BLOCK).toList());
         Map<Long, Integer> finished = new HashMap<>(in.finished());
         List<Block> blocks = new ArrayList<>();
         Map<LocalDate, WeekSum> weeks = new TreeMap<>();
@@ -117,6 +124,14 @@ final class PlanEngine {
                 // Gelecek tahmini: tekrarın "Kolay" geçtiği varsayılır; gerçek cevap plan yenilenince dikkate alınır.
                 ReviewSchedule.Result next = ReviewSchedule.afterReview(r.stage(), 5, day);
                 reviews.add(new Review(r.topicId(), r.subjectId(), next.nextReviewOn(), next.stageAfter()));
+            }
+
+            if (!boosts.isEmpty() && free >= MIN_BLOCK) { // günde en fazla bir tane: yeni konulara da yer kalsın
+                Boost b = boosts.removeFirst();
+                int minutes = Math.min(b.minutes(), free);
+                today.add(new Block(day, b.topicId(), b.subjectId(), StudyType.PRACTICE, minutes));
+                free -= minutes;
+                if (b.minutes() - minutes >= MIN_BLOCK) boosts.addFirst(new Boost(b.topicId(), b.subjectId(), b.minutes() - minutes));
             }
 
             Set<Long> usedToday = new HashSet<>();
@@ -183,6 +198,7 @@ final class PlanEngine {
         // min() eşitlikte ilk elemanı verir: aynı durumdaki konularda listedeki sıra korunur.
         return waiting.stream().min(Comparator.comparing((Learn t) -> busy.contains(t.subjectId()))
                 .thenComparing(t -> !t.started())
+                .thenComparing(t -> !t.weak())
                 .thenComparing(Learn::priority, Comparator.reverseOrder())
                 .thenComparingDouble(t -> finished.getOrDefault(t.subjectId(), 0) / (double) Math.max(1, total.getOrDefault(t.subjectId(), 1))))
                 .orElseThrow();

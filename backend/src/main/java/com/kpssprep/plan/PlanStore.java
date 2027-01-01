@@ -161,4 +161,37 @@ class PlanStore {
     void resume(long user, LocalDate today) {
         jdbc.sql("update study_plan set paused_on = null, resumed_on = :d where user_id = :u").param("d", today).param("u", user).update();
     }
+
+    /** Son 3 denemede eksik işaretlenen konular: son işaretten beri çözülen ve kullanıcının plana koyduğu soru çözümü dakikası. */
+    Map<Long, Integer> practiceSinceWeak(long user, LocalDate today, ZoneId zone) {
+        Map<Long, Integer> map = new HashMap<>();
+        jdbc.sql("""
+                with weak as (
+                    select w.topic_id, max(e.exam_date) as since from mock_exam_weak_topic w
+                    join (select id, exam_date from mock_exam where user_id = :u order by exam_date desc, id desc limit 3) e on e.id = w.mock_exam_id
+                    group by w.topic_id)
+                select weak.topic_id,
+                       coalesce((select sum(x.duration_minutes) from study_session x where x.topic_id = weak.topic_id and x.status = 'COMPLETED'
+                                   and x.study_type = 'PRACTICE' and (x.started_at at time zone :tz)::date > weak.since), 0)
+                     + coalesce((select sum(k.planned_minutes) from study_task k where k.topic_id = weak.topic_id and k.study_type = 'PRACTICE'
+                                   and ((k.status = 'DONE' and k.task_date > weak.since and not (%2$s))
+                                     or (k.status = 'PLANNED' and k.task_date >= :today and not (%1$s)))), 0) as practiced
+                from weak
+                """.formatted(REPLACEABLE, WORKED)).param("u", user).param("today", today).param("tz", zone.getId())
+                .query(rs -> { map.put(rs.getLong("topic_id"), rs.getInt("practiced")); });
+        return map;
+    }
+
+    /** İki tarih arasında (dahil) konu, soru ve tekrar çalışılan dakika. */
+    int workedMinutes(long user, LocalDate from, LocalDate to, ZoneId zone) {
+        return jdbc.sql("""
+                select coalesce((select sum(x.duration_minutes) from study_session x where x.user_id = :u and x.status = 'COMPLETED'
+                                   and x.study_type in ('LEARNING', 'PRACTICE', 'REVIEW')
+                                   and (x.started_at at time zone :tz)::date between :from and :to), 0)
+                     + coalesce((select sum(k.planned_minutes) from study_task k where k.user_id = :u and k.status = 'DONE'
+                                   and k.study_type in ('LEARNING', 'PRACTICE', 'REVIEW') and k.task_date between :from and :to
+                                   and not (%s)), 0)
+                """.formatted(WORKED)).param("u", user).param("from", from).param("to", to).param("tz", zone.getId())
+                .query(Integer.class).single();
+    }
 }

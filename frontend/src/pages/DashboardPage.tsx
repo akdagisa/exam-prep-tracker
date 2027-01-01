@@ -1,12 +1,12 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookCheck, CalendarClock, Check, Clock, Flag, Play, RotateCcw, Target, TrendingDown, TrendingUp } from 'lucide-react'
+import { BookCheck, CalendarClock, Check, Clock, Flag, Map as MapIcon, Play, RotateCcw, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { api } from '../api/client'
 import { notifyTimerChanged, useAsync, usePlanChanged } from '../lib/hooks'
 import { CATEGORY_COLOR, daysLabel, formatDate, formatHours, formatMinutes, formatNet, newRequestId, STUDY_TYPE_LABEL, weekdayShort } from '../lib/format'
-import type { EventCategory, Task } from '../api/types'
+import type { EventCategory, Plan, Task } from '../api/types'
 import { VerificationBadge } from '../components/CalendarBadges'
-import { Button, Card, EmptyState, ErrorBanner, Loading, PageHeader, ProgressBar, StatCard } from '../components/ui'
+import { Badge, Button, Card, EmptyState, ErrorBanner, Loading, PageHeader, ProgressBar, StatCard } from '../components/ui'
 import { MinutesBarChart, NetTrendChart } from '../components/charts'
 import { SubjectDot, TaskStatusBadge } from '../components/StatusBadges'
 import { ReviewButtons } from '../components/ReviewButtons'
@@ -14,7 +14,9 @@ import { DailyQuoteCard } from '../components/DailyQuoteCard'
 
 export default function DashboardPage() {
   const { data: d, error, loading, reload } = useAsync(api.dashboard)
-  usePlanChanged(reload)
+  const plan = useAsync(api.plan)
+  const reloadPlan = plan.reload
+  usePlanChanged(useCallback(() => { void reload(); void reloadPlan() }, [reload, reloadPlan]))
 
   if (loading && !d) return <Loading />
   if (error) return <ErrorBanner message={error} />
@@ -38,6 +40,7 @@ export default function DashboardPage() {
       />
 
       <DailyQuoteCard />
+      {plan.data && <PlanStrip plan={plan.data} />}
 
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <TodayCard tasks={d.todayTasks} onChanged={reload} />
@@ -138,6 +141,25 @@ export default function DashboardPage() {
         </Card>
       </div>
     </>
+  )
+}
+
+/** Yol haritasının tek bakışta özeti; ayrıntısı Çalışma Planı sayfasında. */
+function PlanStrip({ plan }: { plan: Plan }) {
+  const finish = plan.tempo ? plan.tempo.finish : plan.forecast.finish
+  const onTime = plan.tempo ? plan.tempo.onTime : plan.forecast.onTime
+  return (
+    <Link to="/planner" className="mb-4 block rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm hover:border-blue-400 dark:border-slate-800 dark:bg-slate-900">
+      <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="inline-flex items-center gap-1.5 font-semibold"><MapIcon size={14} /> Yol haritası</span>
+        <span className="tabular-nums">{plan.finishedTopics} / {plan.totalTopics} konu bitti</span>
+        {plan.pausedOn ? <Badge tone="amber">Duraklatıldı</Badge> : <>
+          <Badge tone={onTime ? 'green' : 'amber'}>{onTime ? 'Yetişiyor' : 'Hedefe yetişmiyor'}</Badge>
+          {finish && <span className="text-slate-500">{plan.tempo ? 'Bu tempoyla' : 'Aksamazsa'} {formatDate(finish, { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
+        </>}
+      </span>
+      {plan.change?.canUndo && <span className="mt-1 block text-slate-500">Plan bugün yenilendi: {plan.change.lines[0]}{plan.change.lines.length > 1 ? ` (+${plan.change.lines.length - 1})` : ''}</span>}
+    </Link>
   )
 }
 
