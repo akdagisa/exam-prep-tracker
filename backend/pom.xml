@@ -18,6 +18,10 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- Spring Boot 3.5.16, PostgreSQL sürücüsünün 42.7.11 sürümünü getiriyor.
+             42.7.15; CVE-2026-107315, CVE-2026-107314, CVE-2026-54291 ve
+             CVE-2026-134841/134842 açıklarını kapatıyor. Spring Boot 4.2'ye geçince bu satır kaldırılabilir. -->
+        <postgresql.version>42.7.15</postgresql.version>
     </properties>
 
     <dependencies>
