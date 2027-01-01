@@ -4,6 +4,7 @@ import type {
   CalendarEvent, CalendarEventInput, Milestone, PeriodReport, UpcomingItem,
   AiStatus, ChatTurn, CoachReply, SessionDraft,
   DailyQuote, Quote, QuoteCategory, CurriculumApplyResult, CurriculumPreview, AutoBackupStatus, AuthStatus, IssuedCode, UserSummary,
+  Plan, PlanForecast, PlanSettings,
 } from './types'
 
 /** Backend'in döndürdüğü RFC 7807 ProblemDetail'i taşıyan hata. */
@@ -129,6 +130,11 @@ export const api = {
   setTaskStatus: (id: number, status: TaskStatus) => patch<Task>(`/tasks/${id}/status`, { status }),
   carryOver: (id: number, targetDate: string) => post<Task>(`/tasks/${id}/carry-over`, { targetDate }),
   deleteTask: (id: number) => del(`/tasks/${id}`),
+
+  plan: () => get<Plan | undefined>('/plan'),
+  previewPlan: (s: PlanSettings) => post<PlanForecast>('/plan/preview', s),
+  savePlan: (s: PlanSettings) => put<Plan>('/plan', s),
+  deletePlan: () => del('/plan'),
 
   sessions: (from: string, to: string) =>
     get<Session[]>(`/sessions?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),

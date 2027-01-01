@@ -190,6 +190,7 @@ public class StudyTaskService {
         t.setPlannedMinutes(planned);
         t.setStudyType(req.studyType());
         t.setNotes(req.notes());
+        t.setAutoPlanned(false); // kullanıcının elinden geçen görev artık onundur
     }
 
     /** Toplu DTO üretimi: isimler ve gerçekleşen süreler tek seferde çekilir (N+1 sorgu yok). */
@@ -210,7 +211,7 @@ public class StudyTaskService {
                     t.getSubjectId(), s == null ? null : s.getName(), s == null ? null : s.getColor(),
                     t.getTopicId(), t.getTopicId() == null ? null : topics.get(t.getTopicId()),
                     t.getPlannedMinutes(), actual.getOrDefault(t.getId(), 0L),
-                    t.getStudyType(), t.getStatus(), t.getCarriedFromTaskId(), t.getNotes());
+                    t.getStudyType(), t.getStatus(), t.getCarriedFromTaskId(), t.getNotes(), t.isAutoPlanned());
         }).toList();
     }
 }

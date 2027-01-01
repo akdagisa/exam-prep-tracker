@@ -264,10 +264,43 @@ class ApiIntegrationTest {
 
         // Yedek: yeni alanlar gidiş-dönüşte korunur.
         String backup = mvc.perform(get("/api/export/backup")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.formatVersion").value(3)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+                .andExpect(jsonPath("$.formatVersion").value(4)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         postJson("/api/import/backup?confirm=REPLACE_ALL", backup).andExpect(status().isOk());
         mvc.perform(get("/api/settings")).andExpect(jsonPath("$.targetNetGy").value(47.0));
         mvc.perform(get("/api/subjects"))
                 .andExpect(jsonPath("$[?(@.name == 'Bölüm Coğrafya')].section").value("GK"));
+    }
+
+    @Test
+    void studyPlan_createsTwoWeeks_keepsOwnTasks_andRoundTripsInBackup() throws Exception {
+        long subject = idOf(postJson("/api/subjects", """
+                {"name":"Plan Dersi"}""").andExpect(status().isCreated()));
+        long topic = idOf(postJson("/api/subjects/" + subject + "/topics", """
+                {"name":"Plan Konusu","priority":"HIGH"}""").andExpect(status().isCreated()));
+        long own = idOf(postJson("/api/tasks", """
+                {"topicId":%d,"taskDate":"2027-02-01","plannedMinutes":60,"studyType":"LEARNING"}""".formatted(topic)).andExpect(status().isCreated()));
+        mvc.perform(get("/api/plan")).andExpect(status().isNoContent());
+
+        String plan = """
+                {"startDate":"2027-02-01","targetDate":"2028-06-30","dayMinutes":[90,0,90,0,0,0,0],
+                 "highMinutes":240,"mediumMinutes":150,"lowMinutes":90,"reviewMinutes":30,"excludedTopicIds":[]}""";
+        postJson("/api/plan/preview", plan).andExpect(status().isOk()).andExpect(jsonPath("$.onTime").value(true));
+        mvc.perform(get("/api/plan")).andExpect(status().isNoContent()); // önizleme kaydetmez
+        putJson("/api/plan", plan).andExpect(status().isOk()).andExpect(jsonPath("$.detailUntil").value("2027-02-14"));
+        putJson("/api/plan", plan.replace("[90,0,90", "[0,0,0")).andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/tasks").param("from", "2027-02-01").param("to", "2027-03-31"))
+                .andExpect(jsonPath("$[?(@.id == %d)].autoPlanned".formatted(own)).value(false))
+                .andExpect(jsonPath("$[?(@.taskDate == '2027-02-01' && @.autoPlanned == true)].plannedMinutes").value(30)) // 90 - kendi 60'ı
+                .andExpect(jsonPath("$[?(@.taskDate > '2027-02-14')]").isEmpty());
+
+        String backup = mvc.perform(get("/api/export/backup")).andExpect(jsonPath("$.plan.dayMinutes").value("90,0,90,0,0,0,0"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        postJson("/api/import/backup?confirm=REPLACE_ALL", backup).andExpect(status().isOk());
+        mvc.perform(get("/api/plan")).andExpect(status().isOk()).andExpect(jsonPath("$.settings.targetDate").value("2028-06-30"));
+
+        mvc.perform(delete("/api/plan")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/tasks").param("from", "2027-02-01").param("to", "2027-03-31"))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].autoPlanned").value(false));
     }
 }

@@ -54,6 +54,10 @@ public class StudyTask extends AuditableEntity {
     @Column(columnDefinition = "text")
     private String notes;
 
+    /** Planın eklediği görev. Kullanıcı düzenler ya da taşırsa false olur; plan kullanıcının görevlerine dokunmaz. */
+    @Column(name = "auto_planned", nullable = false)
+    private boolean autoPlanned;
+
     /** Aynı içerikte, başka bir güne ait yeni bir görev üretir (taşıma için). */
     public StudyTask copyFor(LocalDate newDate) {
         StudyTask copy = new StudyTask();
@@ -90,6 +94,8 @@ public class StudyTask extends AuditableEntity {
     public TaskStatus getStatus() { return status; }
     public void setStatus(TaskStatus status) { this.status = status; }
     public Long getCarriedFromTaskId() { return carriedFromTaskId; }
+    public boolean isAutoPlanned() { return autoPlanned; }
+    public void setAutoPlanned(boolean autoPlanned) { this.autoPlanned = autoPlanned; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
 }

@@ -22,7 +22,9 @@ public final class TaskDtos {
             Long subjectId, String subjectName, String subjectColor,
             Long topicId, String topicName,
             int plannedMinutes, long actualMinutes,
-            StudyType studyType, TaskStatus status, Long carriedFromTaskId, String notes
+            StudyType studyType, TaskStatus status, Long carriedFromTaskId, String notes,
+            /** true: görevi çalışma planı ekledi. */
+            boolean autoPlanned
     ) {
     }
 

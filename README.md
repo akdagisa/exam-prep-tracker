@@ -17,7 +17,7 @@ A full-stack web application for planning and tracking exam preparation: study p
 
 ## Highlights
 
-- **Backend:** Java 21, Spring Boot 3.5, Hibernate, PostgreSQL, with seven versioned Flyway migrations
+- **Backend:** Java 21, Spring Boot 3.5, Hibernate, PostgreSQL, with eight versioned Flyway migrations
 - **Frontend:** React 19, TypeScript, Tailwind CSS; works on desktop and phone, installable as a PWA
 - **Security:** login with BCrypt-hashed passwords, login throttling, invite-only accounts, per-user data isolation
 - **Local AI:** an optional study coach and free-text study logging through Ollama, using read-only tools

@@ -14,11 +14,11 @@ class BackupValidationTest {
     private static BackupFile file(String app, int version, List<BackupFile.Topic> topics) {
         return new BackupFile(app, version, Instant.now(), "3", new BackupFile.Settings(2028, 360, "Europe/Istanbul", null, null, null),
                 List.of(new BackupFile.Subject(1, "Türkçe", "#257de0", 0, "GY")), topics,
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null);
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null);
     }
 
     private static BackupFile.Topic topic(long subjectId) {
-        return new BackupFile.Topic(10, subjectId, "Paragraf", "IN_PROGRESS", "HIGH", null, null, null, null, null, 0, 0, null);
+        return new BackupFile.Topic(10, subjectId, "Paragraf", "IN_PROGRESS", "HIGH", null, null, null, null, null, 0, 0, null, true);
     }
 
     @Test
@@ -43,7 +43,7 @@ class BackupValidationTest {
         BackupFile b = file("kpss-prep", 2, List.of());
         return new BackupFile(b.app(), b.formatVersion(), b.exportedAt(), b.schemaVersion(),
                 new BackupFile.Settings(2028, 360, "Europe/Istanbul", "AYET,SOZ", null, null), b.subjects(), b.topics(), b.topicReviews(),
-                b.tasks(), b.sessions(), b.examTypes(), b.mockExams(), b.calendarEvents(), b.milestones(), quotes);
+                b.tasks(), b.sessions(), b.examTypes(), b.mockExams(), b.calendarEvents(), b.milestones(), quotes, null);
     }
 
     @Test

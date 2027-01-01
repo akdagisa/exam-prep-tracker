@@ -7,6 +7,7 @@ import { useAsync } from '../lib/hooks'
 import { addDays, formatDate, formatMinutes, newRequestId, parseISODate, startOfWeek, STUDY_TYPE_LABEL, toISODate } from '../lib/format'
 import { Button, Card, cx, ErrorBanner, Field, Loading, Modal, numOrNull, PageHeader } from '../components/ui'
 import { SubjectDot, TaskStatusBadge } from '../components/StatusBadges'
+import { RoadmapCard } from '../components/RoadmapCard'
 import { SubjectTopicSelect } from '../components/SubjectTopicSelect'
 
 const WEEKDAYS: { key: Weekday; label: string }[] = [
@@ -65,6 +66,8 @@ export default function PlannerPage() {
         </>} />
       <ErrorBanner message={error ?? tasks.error} />
       {notice && <div role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{notice}</div>}
+
+      {topics.data && <RoadmapCard topics={topics.data} onChanged={() => Promise.all([tasks.reload(), topics.reload()])} />}
 
       {tasks.loading && !tasks.data ? <Loading /> : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
@@ -137,7 +140,7 @@ function TaskItem({ t, isPast, onDone, onSkip, onUndo, onCarry, onEdit, onDelete
       </div>
       {t.topicName && <div className="mt-1 truncate text-slate-600 dark:text-slate-300">{t.topicName}</div>}
       <div className="mt-1 text-slate-500">
-        {t.startTime ? `${t.startTime.slice(0, 5)}${t.endTime ? '–' + t.endTime.slice(0, 5) : ''} · ` : ''}{STUDY_TYPE_LABEL[t.studyType]}
+        {t.startTime ? `${t.startTime.slice(0, 5)}${t.endTime ? '–' + t.endTime.slice(0, 5) : ''} · ` : ''}{STUDY_TYPE_LABEL[t.studyType]}{t.autoPlanned ? ' · Plan' : ''}
       </div>
       <div className="mt-1 tabular-nums text-slate-500">{formatMinutes(t.actualMinutes)} / {formatMinutes(t.plannedMinutes)}</div>
       {t.status !== 'CARRIED_OVER' && (

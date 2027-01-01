@@ -79,7 +79,8 @@ public class BackupService {
                 """, p, (rs, i) -> new Topic(rs.getLong("id"), rs.getLong("subject_id"), rs.getString("name"),
                 rs.getString("status"), rs.getString("priority"), intOrNull(rs, "estimated_minutes"),
                 intOrNull(rs, "learning_level"), date(rs, "last_reviewed_on"), date(rs, "next_review_on"),
-                rs.getString("notes"), rs.getInt("sort_order"), rs.getInt("review_stage"), instant(rs, "completed_at")));
+                rs.getString("notes"), rs.getInt("sort_order"), rs.getInt("review_stage"), instant(rs, "completed_at"),
+                rs.getBoolean("in_plan")));
 
         List<TopicReview> reviews = jdbc.query("""
                 select r.* from topic_review r join topic t on t.id = r.topic_id join subject s on s.id = t.subject_id
@@ -91,7 +92,7 @@ public class BackupService {
                 (rs, i) -> new Task(rs.getLong("id"), longOrNull(rs, "subject_id"), longOrNull(rs, "topic_id"),
                         date(rs, "task_date"), time(rs, "start_time"), time(rs, "end_time"), rs.getInt("planned_minutes"),
                         rs.getString("study_type"), rs.getString("status"), longOrNull(rs, "carried_from_task_id"),
-                        rs.getString("notes")));
+                        rs.getString("notes"), rs.getBoolean("auto_planned")));
 
         List<Session> sessions = jdbc.query("select * from study_session where user_id = :u order by started_at, id", p,
                 (rs, i) -> new Session(longOrNull(rs, "subject_id"), longOrNull(rs, "topic_id"), longOrNull(rs, "task_id"),
@@ -139,11 +140,16 @@ public class BackupService {
                 (rs, i) -> new BackupFile.Quote(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getBoolean(5), rs.getBoolean(6)));
 
+        BackupFile.Plan plan = jdbc.query("select * from study_plan where user_id = :u", p,
+                (rs, i) -> new BackupFile.Plan(date(rs, "start_date"), date(rs, "target_date"), rs.getString("day_minutes"),
+                        rs.getInt("high_minutes"), rs.getInt("medium_minutes"), rs.getInt("low_minutes"), rs.getInt("review_minutes"),
+                        date(rs, "paused_on"), date(rs, "resumed_on"))).stream().findFirst().orElse(null);
+
         String schema = jdbc.getJdbcTemplate().queryForObject(
                 "select max(version) from flyway_schema_history where success", String.class);
 
         return new BackupFile(BackupFile.APP, BackupFile.FORMAT_VERSION, clock.instant(), schema, settings,
-                subjects, topics, reviews, tasks, sessions, examTypes, exams, events, milestones, quotes);
+                subjects, topics, reviews, tasks, sessions, examTypes, exams, events, milestones, quotes, plan);
     }
 
     // ================================================================== GERİ YÜKLE
@@ -204,13 +210,13 @@ public class BackupService {
         for (Topic t : f.topics()) {
             topicIds.put(t.id(), insert("""
                     insert into topic (subject_id, name, status, priority, estimated_minutes, learning_level, last_reviewed_on,
-                                       next_review_on, notes, sort_order, review_stage, completed_at)
-                    values (:s, :name, :status, :priority, :est, :lvl, :lr, :nr, :notes, :sort, :stage, :done)
+                                       next_review_on, notes, sort_order, review_stage, completed_at, in_plan)
+                    values (:s, :name, :status, :priority, :est, :lvl, :lr, :nr, :notes, :sort, :stage, :done, :plan)
                     """, params(u).addValue("s", subjectIds.get(t.subjectId())).addValue("name", t.name())
                     .addValue("status", t.status()).addValue("priority", t.priority()).addValue("est", t.estimatedMinutes())
                     .addValue("lvl", t.learningLevel()).addValue("lr", t.lastReviewedOn()).addValue("nr", t.nextReviewOn())
                     .addValue("notes", t.notes()).addValue("sort", t.sortOrder()).addValue("stage", t.reviewStage())
-                    .addValue("done", ts(t.completedAt()))));
+                    .addValue("done", ts(t.completedAt())).addValue("plan", !Boolean.FALSE.equals(t.inPlan()))));
         }
 
         for (TopicReview r : f.topicReviews()) {
@@ -227,12 +233,12 @@ public class BackupService {
         for (Task t : f.tasks()) {
             taskIds.put(t.id(), insert("""
                     insert into study_task (user_id, subject_id, topic_id, task_date, start_time, end_time, planned_minutes,
-                                            study_type, status, notes)
-                    values (:u, :s, :t, :d, :st, :et, :pm, :type, :status, :notes)
+                                            study_type, status, notes, auto_planned)
+                    values (:u, :s, :t, :d, :st, :et, :pm, :type, :status, :notes, :auto)
                     """, params(u).addValue("s", mapped(subjectIds, t.subjectId())).addValue("t", mapped(topicIds, t.topicId()))
                     .addValue("d", t.taskDate()).addValue("st", t.startTime()).addValue("et", t.endTime())
                     .addValue("pm", t.plannedMinutes()).addValue("type", t.studyType()).addValue("status", t.status())
-                    .addValue("notes", t.notes())));
+                    .addValue("notes", t.notes()).addValue("auto", Boolean.TRUE.equals(t.autoPlanned()))));
         }
         for (Task t : f.tasks()) {
             if (t.carriedFromTaskId() != null) {
@@ -306,6 +312,23 @@ public class BackupService {
                         """, params(u).addValue("o", q.sortOrder()).addValue("c", q.category()).addValue("t", q.text())
                         .addValue("s", q.source()).addValue("b", q.builtin()).addValue("a", q.active()));
             }
+        }
+
+        if (f.formatVersion() >= 4) {
+            jdbc.update("delete from study_plan where user_id = :u", p);
+            if (f.plan() != null) {
+                BackupFile.Plan x = f.plan();
+                jdbc.update("""
+                        insert into study_plan (user_id, start_date, target_date, day_minutes, high_minutes, medium_minutes,
+                                                low_minutes, review_minutes, paused_on, resumed_on)
+                        values (:u, :sd, :td, :dm, :hi, :me, :lo, :rv, :po, :ro)
+                        """, params(u).addValue("sd", x.startDate()).addValue("td", x.targetDate()).addValue("dm", x.dayMinutes())
+                        .addValue("hi", x.highMinutes()).addValue("me", x.mediumMinutes()).addValue("lo", x.lowMinutes())
+                        .addValue("rv", x.reviewMinutes()).addValue("po", x.pausedOn()).addValue("ro", x.resumedOn()));
+            }
+        } else {
+            // Eski yedek: plan ayarı kalır ama görev numaraları değişti; plan bir sonraki açılışta yeniden hesaplanır.
+            jdbc.update("update study_plan set renewed_on = null, last_change = null where user_id = :u", p);
         }
 
         // Türkçede sayıdan sonra isim tekil kalır ("5 ders"), bu yüzden anahtarlar tekil.

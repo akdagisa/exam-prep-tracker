@@ -55,6 +55,7 @@ function handle(method: string, url: URL, body: string | null): Response {
       const s = q.get('subjectId')
       return json(s ? data.topics.filter((t) => String(t.subjectId) === s) : data.topics)
     }
+    case '/plan': return json(undefined, 204)
     case '/tasks': return json(data.tasks.filter((t) => t.taskDate >= (q.get('from') ?? '') && t.taskDate <= (q.get('to') ?? '9999')))
     case '/sessions': return json(data.sessions.filter((s) => s.startedAt >= (q.get('from') ?? '') && s.startedAt < (q.get('to') ?? '9999')))
     case '/sessions/timer/active': return json(undefined, 204)

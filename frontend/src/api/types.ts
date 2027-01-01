@@ -73,6 +73,8 @@ export interface Task {
   status: TaskStatus
   carriedFromTaskId: number | null
   notes: string | null
+  /** Görevi çalışma planı ekledi (kullanıcı düzenleyince false olur). */
+  autoPlanned?: boolean
 }
 
 export interface TaskInput {
@@ -382,3 +384,34 @@ export interface UserSummary { id: number; username: string; createdAt: string; 
 
 /** Davet veya şifre yenileme kodu: yalnızca oluşturulduğunda bir kez gösterilir. */
 export interface IssuedCode { code: string; expiresAt: string }
+
+export interface PlanSettings {
+  startDate: string
+  targetDate: string
+  /** Pazartesiden pazara 7 değer. */
+  dayMinutes: number[]
+  highMinutes: number
+  mediumMinutes: number
+  lowMinutes: number
+  reviewMinutes: number
+  excludedTopicIds: number[]
+}
+
+export interface PlanForecast {
+  finish: string | null
+  onTime: boolean
+  weeklyMinutes: number
+  requiredWeeklyMinutes: number | null
+}
+
+export interface ConfirmTopic { id: number; name: string; subjectName: string; subjectColor: string; studiedMinutes: number }
+
+export interface Plan {
+  settings: PlanSettings
+  finishedTopics: number
+  totalTopics: number
+  forecast: PlanForecast
+  detailUntil: string
+  nextWeeks: { start: string; minutes: number; reviews: number; topics: { id: number; name: string; subjectName: string; subjectColor: string }[] }[]
+  toConfirm: ConfirmTopic[]
+}

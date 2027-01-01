@@ -13,6 +13,8 @@ import java.util.UUID;
  *
  * Biçim değişirse FORMAT_VERSION artırılır ve içe aktarma eski sürümleri dönüştürür/reddeder.
  *
+ * Sürüm 4 (V8): çalışma planı ({@code plan}), {@code Topic.inPlan} ve {@code Task.autoPlanned} eklendi. Eski dosyalarda
+ * yoktur: plan ayarı olduğu gibi kalır, bütün konular plana dahil sayılır, görevler kullanıcının görevi olur.
  * Sürüm 3 (V7): dersin bölümü ({@code Subject.section}) ve hedef netler eklendi. Eski dosyalarda yoktur:
  * hedefler olduğu gibi kalır, aynı adlı dersin bölümü korunur.
  * Sürüm 2 (V4): günün sözleri ({@code quotes}) ve tür ayarı ({@code Settings.quoteCategories}) eklendi.
@@ -33,10 +35,11 @@ public record BackupFile(
         List<MockExam> mockExams,
         List<CalendarEvent> calendarEvents,
         List<Milestone> milestones,
-        List<Quote> quotes
+        List<Quote> quotes,
+        Plan plan
 ) {
     public static final String APP = "kpss-prep";
-    public static final int FORMAT_VERSION = 3;
+    public static final int FORMAT_VERSION = 4;
     public static final int OLDEST_SUPPORTED_VERSION = 1;
 
     public record Settings(int targetExamYear, int weeklyGoalMinutes, String timezone, String quoteCategories, BigDecimal targetNetGy, BigDecimal targetNetGk) {}
@@ -45,12 +48,12 @@ public record BackupFile(
 
     public record Topic(long id, long subjectId, String name, String status, String priority, Integer estimatedMinutes,
                         Integer learningLevel, LocalDate lastReviewedOn, LocalDate nextReviewOn, String notes,
-                        int sortOrder, int reviewStage, Instant completedAt) {}
+                        int sortOrder, int reviewStage, Instant completedAt, Boolean inPlan) {}
 
     public record TopicReview(long topicId, LocalDate reviewedOn, int quality, int stageAfter, LocalDate nextReviewOn, String notes) {}
 
     public record Task(long id, Long subjectId, Long topicId, LocalDate taskDate, LocalTime startTime, LocalTime endTime,
-                       int plannedMinutes, String studyType, String status, Long carriedFromTaskId, String notes) {}
+                       int plannedMinutes, String studyType, String status, Long carriedFromTaskId, String notes, Boolean autoPlanned) {}
 
     public record Session(Long subjectId, Long topicId, Long taskId, Instant startedAt, Instant endedAt, int breakMinutes,
                           String studyType, String status, String source, Integer questionsSolved, Integer correctCount,
@@ -70,4 +73,7 @@ public record BackupFile(
     public record Milestone(String title, LocalDate targetDate, String description, LocalDate completedOn) {}
 
     public record Quote(int sortOrder, String category, String text, String source, boolean builtin, boolean active) {}
+
+    public record Plan(LocalDate startDate, LocalDate targetDate, String dayMinutes, int highMinutes, int mediumMinutes,
+                       int lowMinutes, int reviewMinutes, LocalDate pausedOn, LocalDate resumedOn) {}
 }

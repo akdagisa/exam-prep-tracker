@@ -119,12 +119,12 @@ public class CloudMigration {
                 f.subjects().stream().map(x -> new BackupFile.Subject(s.get(x.id()), x.name(), x.color(), x.sortOrder(), x.section())).toList(),
                 f.topics().stream().map(x -> new Topic(t.get(x.id()), s.get(x.subjectId()), x.name(), x.status(), x.priority(),
                         x.estimatedMinutes(), x.learningLevel(), x.lastReviewedOn(), x.nextReviewOn(), x.notes(), x.sortOrder(),
-                        x.reviewStage(), x.completedAt())).toList(),
+                        x.reviewStage(), x.completedAt(), x.inPlan())).toList(),
                 f.topicReviews().stream().map(x -> new TopicReview(t.get(x.topicId()), x.reviewedOn(), x.quality(), x.stageAfter(),
                         x.nextReviewOn(), x.notes())).toList(),
                 f.tasks().stream().map(x -> new Task(k.get(x.id()), s.get(x.subjectId()), t.get(x.topicId()), x.taskDate(),
                         x.startTime(), x.endTime(), x.plannedMinutes(), x.studyType(), x.status(), k.get(x.carriedFromTaskId()),
-                        x.notes())).toList(),
+                        x.notes(), x.autoPlanned())).toList(),
                 f.sessions().stream().map(x -> new Session(s.get(x.subjectId()), t.get(x.topicId()), k.get(x.taskId()), x.startedAt(),
                         x.endedAt(), x.breakMinutes(), x.studyType(), x.status(), x.source(), x.questionsSolved(), x.correctCount(),
                         x.wrongCount(), x.blankCount(), x.selfRating(), x.notes(), x.clientRequestId())).toList(),
@@ -133,7 +133,7 @@ public class CloudMigration {
                         x.wrongsPerCorrect(), x.evaluation(),
                         x.results().stream().map(r -> new BackupFile.ExamResult(s.get(r.subjectId()), r.correctCount(), r.wrongCount(), r.blankCount())).toList(),
                         x.weakTopicIds().stream().map(t::get).toList())).toList(),
-                f.calendarEvents(), f.milestones(), f.quotes());
+                f.calendarEvents(), f.milestones(), f.quotes(), f.plan());
     }
 
     private static <T> Map<Long, Long> positions(List<T> items, ToLongFunction<T> id) {
