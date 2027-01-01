@@ -3,7 +3,7 @@ import { Pencil, Play, Plus, Square, Trash2, X } from 'lucide-react'
 import { api } from '../api/client'
 import type { Session, SessionDraft, StudyType } from '../api/types'
 import { QuickLog } from '../components/QuickLog'
-import { useAsync } from '../lib/hooks'
+import { useAsync, useElapsed } from '../lib/hooks'
 import {
   addDays, formatDate, formatDateTime, formatMinutes, formatTime, localDateTimeToISO, newRequestId, parseISODate, STUDY_TYPE_LABEL, toISODate, toTimeInput,
 } from '../lib/format'
@@ -100,19 +100,6 @@ export default function SessionsPage() {
         onClose={() => { setManualOpen(false); setDraft(null); setEdit(null) }} onSaved={async () => { setManualOpen(false); setDraft(null); setEdit(null); await reloadAll() }} />
     </>
   )
-}
-
-function useElapsed(startedAt: string | undefined) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    if (!startedAt) return
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [startedAt])
-  if (!startedAt) return '00:00:00'
-  const sec = Math.max(0, Math.floor((now - new Date(startedAt).getTime()) / 1000))
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${p(Math.floor(sec / 3600))}:${p(Math.floor((sec % 3600) / 60))}:${p(sec % 60)}`
 }
 
 function TimerCard({ active, subjects, topics, onChanged }: {

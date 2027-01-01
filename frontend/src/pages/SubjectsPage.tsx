@@ -177,7 +177,28 @@ function TopicsPanel({ subject, onChanged, onEditSubject, onDeleteSubject }: {
       {topics.loading && !topics.data ? <Loading /> : (topics.data ?? []).length === 0 ? (
         <EmptyState title="Bu derste henüz konu yok" />
       ) : (
-        <div className="-mx-5 overflow-x-auto">
+        <>
+        <ul className="flex flex-col gap-2 md:hidden">
+          {topics.data!.map((t) => (
+            <li key={t.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+              <div className="flex items-start justify-between gap-2">
+                <span className="min-w-0 text-sm font-medium">{t.name}</span>
+                <PriorityBadge p={t.priority} />
+              </div>
+              <div className="mt-1 text-xs text-slate-500">
+                {formatMinutes(t.actualMinutes)} çalışıldı{t.nextReviewOn ? ` · sonraki tekrar ${formatDate(t.nextReviewOn)}` : ''}
+              </div>
+              <div className="mt-2 flex items-center gap-1">
+                <select value={t.status} onChange={(e) => quickStatus(t, e.target.value as TopicStatus)} className="min-w-0 flex-1" aria-label={`${t.name}: durum`}>
+                  {Object.entries(TOPIC_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+                <Button variant="ghost" onClick={() => setModal({ open: true, edit: t })} aria-label="Düzenle"><Pencil size={16} /></Button>
+                <Button variant="ghost" onClick={() => remove(t)} aria-label="Sil"><Trash2 size={16} /></Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="-mx-5 hidden overflow-x-auto md:block">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="text-left text-xs text-slate-500">
               <tr className="border-b border-slate-100 dark:border-slate-800">
@@ -218,6 +239,7 @@ function TopicsPanel({ subject, onChanged, onEditSubject, onDeleteSubject }: {
             </tbody>
           </table>
         </div>
+        </>
       )}
       <TopicModal state={modal} subjectId={subject.id} onClose={() => setModal({ open: false })}
         onSaved={async () => { setModal({ open: false }); await topics.reload(); onChanged() }} />

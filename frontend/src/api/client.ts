@@ -1,6 +1,6 @@
 import type {
   Dashboard, ExamType, MockExam, MockExamInput, Session, SessionOutcome, Settings,
-  StudyType, Subject, Task, TaskInput, TaskStatus, Topic, TopicInput, TopicReview, WeakTopicReport,
+  StudyType, Subject, Task, TaskInput, TaskStatus, Topic, TopicInput, Weekday, TopicReview, WeakTopicReport,
   CalendarEvent, CalendarEventInput, Milestone, PeriodReport, UpcomingItem,
   AiStatus, ChatTurn, CoachReply, SessionDraft,
   DailyQuote, Quote, QuoteCategory, CurriculumApplyResult, CurriculumPreview, AutoBackupStatus, AuthStatus, IssuedCode, UserSummary,
@@ -122,6 +122,9 @@ export const api = {
 
   tasks: (from: string, to: string) => get<Task[]>(`/tasks?from=${from}&to=${to}`),
   createTask: (t: TaskInput) => post<Task>('/tasks', t),
+  createRecurringTask: (task: TaskInput, weekdays: Weekday[], until: string) =>
+    post<{ created: number; skipped: number }>('/tasks/recurring', { task, weekdays, until }),
+  deleteFollowingTasks: (id: number) => request<{ deleted: number }>('DELETE', `/tasks/${id}/following`),
   updateTask: (id: number, t: TaskInput) => put<Task>(`/tasks/${id}`, t),
   setTaskStatus: (id: number, status: TaskStatus) => patch<Task>(`/tasks/${id}/status`, { status }),
   carryOver: (id: number, targetDate: string) => post<Task>(`/tasks/${id}/carry-over`, { targetDate }),

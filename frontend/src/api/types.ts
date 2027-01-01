@@ -4,6 +4,7 @@ export type StudyType = 'LEARNING' | 'PRACTICE' | 'REVIEW' | 'MOCK_EXAM' | 'MIST
 export type TopicStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'NEEDS_REVISION'
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH'
 export type TaskStatus = 'PLANNED' | 'DONE' | 'SKIPPED' | 'CARRIED_OVER'
+export type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
 export type SessionStatus = 'RUNNING' | 'COMPLETED'
 
 export interface Settings {

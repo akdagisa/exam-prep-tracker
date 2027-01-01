@@ -1,6 +1,9 @@
 package com.kpssprep.planner;
 
 import com.kpssprep.planner.TaskDtos.CarryOverRequest;
+import com.kpssprep.planner.TaskDtos.DeletedResult;
+import com.kpssprep.planner.TaskDtos.RecurringResult;
+import com.kpssprep.planner.TaskDtos.RecurringTaskRequest;
 import com.kpssprep.planner.TaskDtos.StatusRequest;
 import com.kpssprep.planner.TaskDtos.TaskRequest;
 import com.kpssprep.planner.TaskDtos.TaskResponse;
@@ -44,6 +47,12 @@ public class StudyTaskController {
         return service.create(request);
     }
 
+    @PostMapping("/recurring")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RecurringResult createRecurring(@Valid @RequestBody RecurringTaskRequest request) {
+        return service.createRecurring(request);
+    }
+
     @PutMapping("/{id}")
     public TaskResponse update(@PathVariable Long id, @Valid @RequestBody TaskRequest request) {
         return service.update(id, request);
@@ -64,5 +73,11 @@ public class StudyTaskController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         service.delete(id);
+    }
+
+    /** Bu görevi ve sonraki haftalarda aynı güne denk gelen aynı planlı görevleri siler. */
+    @DeleteMapping("/{id}/following")
+    public DeletedResult deleteFollowing(@PathVariable Long id) {
+        return service.deleteFollowing(id);
     }
 }

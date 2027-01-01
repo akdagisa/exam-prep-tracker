@@ -2,12 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Pencil, Play, Plus, SkipForward, Trash2, Undo2 } from 'lucide-react'
 import { api } from '../api/client'
-import type { StudyType, Task, TaskInput } from '../api/types'
+import type { StudyType, Task, TaskInput, Weekday } from '../api/types'
 import { useAsync } from '../lib/hooks'
 import { addDays, formatDate, formatMinutes, newRequestId, parseISODate, startOfWeek, STUDY_TYPE_LABEL, toISODate } from '../lib/format'
 import { Button, Card, cx, ErrorBanner, Field, Loading, Modal, numOrNull, PageHeader } from '../components/ui'
 import { SubjectDot, TaskStatusBadge } from '../components/StatusBadges'
 import { SubjectTopicSelect } from '../components/SubjectTopicSelect'
+
+const WEEKDAYS: { key: Weekday; label: string }[] = [
+  { key: 'MONDAY', label: 'Pzt' }, { key: 'TUESDAY', label: 'Sal' }, { key: 'WEDNESDAY', label: 'Çar' }, { key: 'THURSDAY', label: 'Per' },
+  { key: 'FRIDAY', label: 'Cum' }, { key: 'SATURDAY', label: 'Cmt' }, { key: 'SUNDAY', label: 'Paz' },
+]
 
 export default function PlannerPage() {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()))
@@ -17,6 +22,8 @@ export default function PlannerPage() {
   const subjects = useAsync(api.subjects)
   const topics = useAsync(() => api.topics())
   const [modal, setModal] = useState<{ open: boolean; date?: string; edit?: Task }>({ open: false })
+  const [deleting, setDeleting] = useState<Task | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
   const today = toISODate(new Date())
@@ -57,6 +64,7 @@ export default function PlannerPage() {
           <Button onClick={() => setModal({ open: true, date: today >= from && today <= to ? today : from })}><Plus size={16} /> Görev ekle</Button>
         </>} />
       <ErrorBanner message={error ?? tasks.error} />
+      {notice && <div role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{notice}</div>}
 
       {tasks.loading && !tasks.data ? <Loading /> : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
@@ -83,7 +91,7 @@ export default function PlannerPage() {
                       onUndo={() => act(() => api.setTaskStatus(t.id, 'PLANNED'))}
                       onCarry={() => act(() => api.carryOver(t.id, toISODate(addDays(parseISODate(t.taskDate < today ? today : t.taskDate), t.taskDate < today ? 0 : 1))))}
                       onEdit={() => setModal({ open: true, edit: t })}
-                      onDelete={() => confirm('Görev silinsin mi?') && act(() => api.deleteTask(t.id))}
+                      onDelete={() => { if (t.status === 'PLANNED') setDeleting(t); else if (confirm('Görev silinsin mi?')) void act(() => api.deleteTask(t.id)) }}
                       onStart={() => startTimer(t)} />
                   ))}
                 </ul>
@@ -95,7 +103,18 @@ export default function PlannerPage() {
 
       <TaskModal state={modal} subjects={subjects.data ?? []} topics={topics.data ?? []}
         onClose={() => setModal({ open: false })}
-        onSaved={async () => { setModal({ open: false }); await tasks.reload() }} />
+        onSaved={async (message) => { setModal({ open: false }); setNotice(message ?? null); await tasks.reload() }} />
+
+      <Modal open={!!deleting} title="Görevi sil" onClose={() => setDeleting(null)}>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Haftalık tekrarlanan bir görevse, sonraki haftaların aynı gününde duran aynı görevleri de silebilirsin. Tamamladığın görevlere dokunulmaz.
+        </p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" onClick={() => setDeleting(null)}>Vazgeç</Button>
+          <Button variant="secondary" onClick={() => { const t = deleting!; setDeleting(null); void act(async () => { const r = await api.deleteFollowingTasks(t.id); setNotice(`${r.deleted} görev silindi.`) }) }}>Bunu ve sonraki haftaları</Button>
+          <Button variant="danger" onClick={() => { const t = deleting!; setDeleting(null); setNotice(null); void act(() => api.deleteTask(t.id)) }}>Yalnızca bunu sil</Button>
+        </div>
+      </Modal>
     </>
   )
 }
@@ -149,8 +168,9 @@ function TaskModal({ state, subjects, topics, onClose, onSaved }: {
   state: { open: boolean; date?: string; edit?: Task }
   subjects: Parameters<typeof SubjectTopicSelect>[0]['subjects']
   topics: Parameters<typeof SubjectTopicSelect>[0]['topics']
-  onClose: () => void; onSaved: () => void
+  onClose: () => void; onSaved: (message?: string) => void
 }) {
+  const [repeat, setRepeat] = useState({ on: false, days: [] as Weekday[], until: '' })
   const [f, setF] = useState({ subjectId: null as number | null, topicId: null as number | null, taskDate: '', startTime: '', endTime: '', planned: '', studyType: 'LEARNING' as StudyType, notes: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -162,6 +182,8 @@ function TaskModal({ state, subjects, topics, onClose, onSaved }: {
       subjectId: t.subjectId, topicId: t.topicId, taskDate: t.taskDate, startTime: t.startTime?.slice(0, 5) ?? '', endTime: t.endTime?.slice(0, 5) ?? '',
       planned: String(t.plannedMinutes), studyType: t.studyType, notes: t.notes ?? '',
     } : { subjectId: null, topicId: null, taskDate: state.date ?? toISODate(new Date()), startTime: '', endTime: '', planned: '60', studyType: 'LEARNING', notes: '' })
+    const first = parseISODate(state.date ?? toISODate(new Date()))
+    setRepeat({ on: false, days: [WEEKDAYS[(first.getDay() + 6) % 7].key], until: toISODate(addDays(first, 28)) })
     setError(null)
   }, [state])
 
@@ -176,7 +198,10 @@ function TaskModal({ state, subjects, topics, onClose, onSaved }: {
     }
     try {
       if (state.edit) await api.updateTask(state.edit.id, input)
-      else await api.createTask(input)
+      else if (repeat.on) {
+        const r = await api.createRecurringTask(input, repeat.days, repeat.until)
+        return onSaved(`${r.created} görev eklendi.${r.skipped ? ` ${r.skipped} günde aynı görev zaten vardı, tekrar eklenmedi.` : ''}`)
+      } else await api.createTask(input)
       onSaved()
     } catch (err) {
       setError((err as Error).message)
@@ -203,9 +228,35 @@ function TaskModal({ state, subjects, topics, onClose, onSaved }: {
           <input type="number" min={1} max={1440} value={f.planned} onChange={(e) => setF({ ...f, planned: e.target.value })} />
         </Field>
         <Field label="Not" className="col-span-2"><textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+        {!state.edit && (
+          <div className="col-span-2 flex flex-col gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={repeat.on} onChange={(e) => setRepeat({ ...repeat, on: e.target.checked })} /> Her hafta tekrarla
+            </label>
+            {repeat.on && (
+              <>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tekrar günleri">
+                  {WEEKDAYS.map(({ key, label }) => {
+                    const on = repeat.days.includes(key)
+                    return (
+                      <button key={key} type="button" aria-pressed={on}
+                        onClick={() => setRepeat({ ...repeat, days: on ? repeat.days.filter((x) => x !== key) : [...repeat.days, key] })}
+                        className={cx('rounded-lg border px-3 py-2 text-xs font-medium', on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-700')}>
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+                <Field label="Şu tarihe kadar" hint="Her gün için ayrı görev açılır; istediğin haftayı sonra taşıyabilir ya da silebilirsin.">
+                  <input type="date" value={repeat.until} min={f.taskDate} onChange={(e) => setRepeat({ ...repeat, until: e.target.value })} required />
+                </Field>
+              </>
+            )}
+          </div>
+        )}
         <div className="col-span-2 flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Vazgeç</Button>
-          <Button type="submit" disabled={busy}>Kaydet</Button>
+          <Button type="submit" disabled={busy || (!state.edit && repeat.on && repeat.days.length === 0)}>Kaydet</Button>
         </div>
       </form>
     </Modal>

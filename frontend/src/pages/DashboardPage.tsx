@@ -1,11 +1,12 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookCheck, CalendarClock, Clock, Flag, RotateCcw, Target, TrendingDown, TrendingUp } from 'lucide-react'
+import { BookCheck, CalendarClock, Check, Clock, Flag, Play, RotateCcw, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { api } from '../api/client'
-import { useAsync } from '../lib/hooks'
-import { CATEGORY_COLOR, daysLabel, formatDate, formatHours, formatMinutes, formatNet, STUDY_TYPE_LABEL, weekdayShort } from '../lib/format'
-import type { EventCategory } from '../api/types'
+import { notifyTimerChanged, useAsync } from '../lib/hooks'
+import { CATEGORY_COLOR, daysLabel, formatDate, formatHours, formatMinutes, formatNet, newRequestId, STUDY_TYPE_LABEL, weekdayShort } from '../lib/format'
+import type { EventCategory, Task } from '../api/types'
 import { VerificationBadge } from '../components/CalendarBadges'
-import { Card, EmptyState, ErrorBanner, Loading, PageHeader, ProgressBar, StatCard } from '../components/ui'
+import { Button, Card, EmptyState, ErrorBanner, Loading, PageHeader, ProgressBar, StatCard } from '../components/ui'
 import { MinutesBarChart, NetTrendChart } from '../components/charts'
 import { SubjectDot, TaskStatusBadge } from '../components/StatusBadges'
 import { ReviewButtons } from '../components/ReviewButtons'
@@ -36,6 +37,29 @@ export default function DashboardPage() {
       />
 
       <DailyQuoteCard />
+
+      <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <TodayCard tasks={d.todayTasks} onChanged={reload} />
+
+        <Card title={<span className="inline-flex items-center gap-1.5"><RotateCcw size={14} /> Tekrar bekleyen konular</span>}
+          action={<Link to="/analysis" className="text-xs font-medium text-blue-600 hover:underline">Analiz</Link>}>
+          {d.reviewDue.length === 0 ? <EmptyState title="Tekrarı gelen konu yok" /> : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {d.reviewDue.map((t) => (
+                <li key={t.id} className="flex items-center justify-between gap-2 py-2.5">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">{t.name}</div>
+                    <div className="text-xs text-slate-500">
+                      {t.subjectName}{t.nextReviewOn ? ` · tekrar: ${formatDate(t.nextReviewOn)}` : ''}
+                    </div>
+                  </div>
+                  <ReviewButtons topicId={t.id} onReviewed={() => setTimeout(reload, 1200)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Bu hafta" icon={<Target size={16} />}
@@ -80,74 +104,83 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card title="Bugünün görevleri" action={<Link to="/planner" className="text-xs font-medium text-blue-600 hover:underline">Plana git</Link>}>
-          {d.todayTasks.length === 0 ? <EmptyState title="Bugün için görev yok">Plan sayfasından görev ekleyebilirsin.</EmptyState> : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {d.todayTasks.map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-2 py-2.5">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-sm font-medium">
-                      <SubjectDot color={t.subjectColor} />
-                      <span className="truncate">{t.subjectName ?? STUDY_TYPE_LABEL[t.studyType]}{t.topicName ? ` · ${t.topicName}` : ''}</span>
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      {t.startTime ? `${t.startTime.slice(0, 5)} · ` : ''}{STUDY_TYPE_LABEL[t.studyType]} · {formatMinutes(t.actualMinutes)} / {formatMinutes(t.plannedMinutes)}
-                    </div>
-                  </div>
-                  <TaskStatusBadge s={t.status} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card title={<span className="inline-flex items-center gap-1.5"><RotateCcw size={14} /> Tekrar bekleyen konular</span>}
-          action={<Link to="/analysis" className="text-xs font-medium text-blue-600 hover:underline">Analiz</Link>}>
-          {d.reviewDue.length === 0 ? <EmptyState title="Tekrarı gelen konu yok" /> : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {d.reviewDue.map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-2 py-2.5">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium">{t.name}</div>
-                    <div className="text-xs text-slate-500">
-                      {t.subjectName}{t.nextReviewOn ? ` · tekrar: ${formatDate(t.nextReviewOn)}` : ''}
-                    </div>
-                  </div>
-                  <ReviewButtons topicId={t.id} onReviewed={() => setTimeout(reload, 1200)} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title="Deneme net gelişimi" action={<Link to="/exams" className="text-xs font-medium text-blue-600 hover:underline">Denemeler</Link>}>
           {d.netTrend.length < 2 ? <EmptyState title="Grafik için aynı türde en az 2 deneme gerekli" /> : (
             <NetTrendChart data={d.netTrend.map((p) => ({ label: formatDate(p.date), tooltip: `${p.name} · ${formatDate(p.date)}`, net: p.net }))} />
           )}
         </Card>
-      </div>
 
-      <Card className="mt-4" title={<span className="inline-flex items-center gap-1.5"><CalendarClock size={14} /> Yaklaşan önemli tarihler</span>}
-        action={<Link to="/calendar" className="text-xs font-medium text-blue-600 hover:underline">Takvim</Link>}>
-        {d.upcoming.length === 0 ? <EmptyState title="Önümüzdeki 60 günde kayıtlı tarih yok">Takvim sayfasından final, teslim, staj ve başvuru tarihlerini ekleyebilirsin.</EmptyState> : (
-          <ul className="grid grid-cols-1 gap-x-8 gap-y-2.5 md:grid-cols-2">
-            {d.upcoming.map((i) => (
-              <li key={i.kind + i.id} className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex min-w-0 items-center gap-2">
-                  {i.kind === 'MILESTONE' ? <Flag size={13} className="shrink-0 text-slate-500" />
-                    : <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: CATEGORY_COLOR[i.category as EventCategory] }} />}
-                  <span className="truncate font-medium">{i.title}</span>
-                  <VerificationBadge official={i.official} status={i.verificationStatus} />
-                </span>
-                <span className={`shrink-0 text-xs tabular-nums ${i.daysUntil < 0 ? 'text-red-600' : 'text-slate-500'}`}>
-                  {formatDate(i.date)} · {i.ongoing ? 'devam ediyor' : daysLabel(i.daysUntil)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+        <Card title={<span className="inline-flex items-center gap-1.5"><CalendarClock size={14} /> Yaklaşan önemli tarihler</span>}
+          action={<Link to="/calendar" className="text-xs font-medium text-blue-600 hover:underline">Takvim</Link>}>
+          {d.upcoming.length === 0 ? <EmptyState title="Önümüzdeki 60 günde kayıtlı tarih yok">Takvim sayfasından final, teslim, staj ve başvuru tarihlerini ekleyebilirsin.</EmptyState> : (
+            <ul className="grid grid-cols-1 gap-x-8 gap-y-2.5 2xl:grid-cols-2">
+              {d.upcoming.map((i) => (
+                <li key={i.kind + i.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="flex min-w-0 items-center gap-2">
+                    {i.kind === 'MILESTONE' ? <Flag size={13} className="shrink-0 text-slate-500" />
+                      : <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: CATEGORY_COLOR[i.category as EventCategory] }} />}
+                    <span className="truncate font-medium">{i.title}</span>
+                    <VerificationBadge official={i.official} status={i.verificationStatus} />
+                  </span>
+                  <span className={`shrink-0 text-xs tabular-nums ${i.daysUntil < 0 ? 'text-red-600' : 'text-slate-500'}`}>
+                    {formatDate(i.date)} · {i.ongoing ? 'devam ediyor' : daysLabel(i.daysUntil)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
     </>
+  )
+}
+
+/** Uygulamayı açınca ilk soru "bugün ne yapacağım?": görevler buradan başlatılır ve tamamlanır. */
+function TodayCard({ tasks, onChanged }: { tasks: Task[]; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function act(fn: () => Promise<unknown>) {
+    setBusy(true)
+    try {
+      await fn()
+      setError(null)
+      notifyTimerChanged()
+      await onChanged()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card title="Bugün ne yapacağım?" action={<Link to="/planner" className="text-xs font-medium text-blue-600 hover:underline">Plana git</Link>}>
+      <ErrorBanner message={error} />
+      {tasks.length === 0 ? <EmptyState title="Bugün için görev yok"><Link to="/planner" className="font-medium text-blue-600 underline">Plana görev ekle</Link> ya da <Link to="/sessions" className="font-medium text-blue-600 underline">kronometreyi başlat</Link>.</EmptyState> : (
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          {tasks.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <SubjectDot color={t.subjectColor} />
+                  <span className="truncate">{t.subjectName ?? 'Genel'}{t.topicName ? ` · ${t.topicName}` : ''}</span>
+                </div>
+                <div className="text-xs text-slate-500">
+                  {t.startTime ? `${t.startTime.slice(0, 5)} · ` : ''}{STUDY_TYPE_LABEL[t.studyType]} · {formatMinutes(t.actualMinutes)} / {formatMinutes(t.plannedMinutes)}
+                </div>
+              </div>
+              {t.status === 'PLANNED' ? (
+                <div className="flex gap-2">
+                  <Button disabled={busy} onClick={() => act(() => api.startTimer({ clientRequestId: newRequestId(), subjectId: t.subjectId, topicId: t.topicId, taskId: t.id, studyType: t.studyType }))}><Play size={15} /> Başlat</Button>
+                  <Button variant="secondary" disabled={busy} onClick={() => act(() => api.setTaskStatus(t.id, 'DONE'))} aria-label="Tamamlandı olarak işaretle" title="Tamamlandı olarak işaretle"><Check size={16} /></Button>
+                </div>
+              ) : <TaskStatusBadge s={t.status} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }

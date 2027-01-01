@@ -4,6 +4,7 @@ import logoUrl from '../assets/logo.svg'
 import { useState } from 'react'
 import { THEME_LABEL, useTheme } from '../lib/hooks'
 import { IS_DEMO } from '../lib/demo'
+import { ActiveTimerBar } from './ActiveTimerBar'
 import { cx } from './ui'
 
 const NAV = [
@@ -80,6 +81,7 @@ export default function Layout() {
             <b>Demo:</b> örnek (uydurma) verilerle, salt okunur. Değişiklikler kaydedilmez; koç yalnızca hazır soru önerilerini yanıtlar ve yanıtlar gerçek modelden değil test sunucusundan alınmıştır.
           </div>
         )}
+        <ActiveTimerBar />
         <Outlet />
       </main>
     </div>

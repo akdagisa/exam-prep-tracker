@@ -58,3 +58,32 @@ export function useTheme() {
   const cycle = () => setMode(mode === 'soft' ? 'light' : mode === 'light' ? 'dark' : 'soft')
   return { mode, setMode, cycle }
 }
+
+/** Başlangıçtan bu yana geçen süre, her saniye güncellenir: "01:23:45". */
+export function useElapsed(startedAt: string | undefined) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (!startedAt) return
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [startedAt])
+  if (!startedAt) return '00:00:00'
+  const sec = Math.max(0, Math.floor((now - new Date(startedAt).getTime()) / 1000))
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(Math.floor(sec / 3600))}:${p(Math.floor((sec % 3600) / 60))}:${p(sec % 60)}`
+}
+
+const TIMER_EVENT = 'kpss-timer'
+/** Kronometre başka bir yerden başlatıldığında üstteki kronometre çubuğunu hemen yeniler. */
+export const notifyTimerChanged = () => window.dispatchEvent(new Event(TIMER_EVENT))
+export function useTimerChanged(fn: () => void) {
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') fn() }
+    window.addEventListener(TIMER_EVENT, fn)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener(TIMER_EVENT, fn)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [fn])
+}

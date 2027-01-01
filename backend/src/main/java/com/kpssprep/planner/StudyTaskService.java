@@ -4,6 +4,9 @@ import com.kpssprep.common.BusinessRuleException;
 import com.kpssprep.common.CurrentUserProvider;
 import com.kpssprep.common.NotFoundException;
 import com.kpssprep.common.SqlValues;
+import com.kpssprep.planner.TaskDtos.DeletedResult;
+import com.kpssprep.planner.TaskDtos.RecurringResult;
+import com.kpssprep.planner.TaskDtos.RecurringTaskRequest;
 import com.kpssprep.planner.TaskDtos.TaskRequest;
 import com.kpssprep.planner.TaskDtos.TaskResponse;
 import com.kpssprep.subject.Subject;
@@ -13,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +51,60 @@ public class StudyTaskService {
         t.setUserId(currentUser.userId());
         apply(t, req);
         return toResponses(List.of(repository.save(t))).getFirst();
+    }
+
+    /**
+     * Haftalık tekrar: seçilen günlerin her biri için ayrı bir görev açar (hepsi tek transaction'da).
+     * Ayrı görevler sayesinde bir haftanınki taşınabilir, atlanabilir ya da değiştirilebilir.
+     */
+    @Transactional
+    public RecurringResult createRecurring(RecurringTaskRequest req) {
+        LocalDate from = req.task().taskDate();
+        if (req.until().isBefore(from)) throw new BusinessRuleException("Tekrarın biteceği tarih başlangıçtan önce olamaz.");
+        if (from.plusDays(MAX_RANGE_DAYS).isBefore(req.until())) throw new BusinessRuleException("Tekrar en fazla 1 yıl sürebilir.");
+
+        List<StudyTask> existing = repository.findByUserIdAndStatusAndTaskDateGreaterThanEqual(
+                currentUser.userId(), TaskStatus.PLANNED, from);
+        List<StudyTask> created = new ArrayList<>();
+        int skipped = 0;
+        for (LocalDate d = from; !d.isAfter(req.until()); d = d.plusDays(1)) {
+            if (!req.weekdays().contains(d.getDayOfWeek())) continue;
+            StudyTask t = new StudyTask();
+            t.setUserId(currentUser.userId());
+            apply(t, req.task());
+            t.setTaskDate(d);
+            if (existing.stream().anyMatch(e -> e.getTaskDate().equals(t.getTaskDate()) && sameContent(e, t))) {
+                skipped++;
+            } else {
+                created.add(t);
+            }
+        }
+        if (created.isEmpty() && skipped == 0) {
+            throw new BusinessRuleException("Seçtiğin günler bu tarih aralığında yok.");
+        }
+        repository.saveAll(created);
+        return new RecurringResult(created.size(), skipped);
+    }
+
+    /** Görevi ve sonraki haftaların aynı gününde duran aynı planlı görevleri siler; yapılmış olanlara dokunmaz. */
+    @Transactional
+    public DeletedResult deleteFollowing(Long id) {
+        StudyTask task = require(id);
+        if (task.getStatus() != TaskStatus.PLANNED) {
+            throw new BusinessRuleException("Yalnızca planlanmış görevler toplu silinebilir.");
+        }
+        List<StudyTask> same = repository.findByUserIdAndStatusAndTaskDateGreaterThanEqual(
+                        currentUser.userId(), TaskStatus.PLANNED, task.getTaskDate()).stream()
+                .filter(t -> t.getTaskDate().getDayOfWeek() == task.getTaskDate().getDayOfWeek() && sameContent(t, task))
+                .toList();
+        repository.deleteAll(same);
+        return new DeletedResult(same.size());
+    }
+
+    private static boolean sameContent(StudyTask a, StudyTask b) {
+        return Objects.equals(a.getSubjectId(), b.getSubjectId()) && Objects.equals(a.getTopicId(), b.getTopicId())
+                && a.getStudyType() == b.getStudyType() && a.getPlannedMinutes() == b.getPlannedMinutes()
+                && Objects.equals(a.getStartTime(), b.getStartTime()) && Objects.equals(a.getEndTime(), b.getEndTime());
     }
 
     @Transactional

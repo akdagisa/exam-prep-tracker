@@ -7,6 +7,10 @@ Main steps of the project, by date. Details are in the commit history.
 - Saved study sessions can be edited
 - Mock exams are compared only with exams of the same type
 - "Page not found" screen for unknown addresses
+- Today's tasks are first on the dashboard and can be started from there
+- The running timer is visible on every page
+- Weekly repeating tasks; a task can be deleted together with the same task in later weeks
+- Topics are shown as cards on phones
 
 ## 2026-12-27
 - Error messages for timer cancel and calendar deletes that used to fail silently

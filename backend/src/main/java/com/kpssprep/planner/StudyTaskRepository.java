@@ -14,6 +14,8 @@ public interface StudyTaskRepository extends JpaRepository<StudyTask, Long> {
     List<StudyTask> findByUserIdAndTaskDateBetweenOrderByTaskDateAscStartTimeAscIdAsc(
             Long userId, LocalDate from, LocalDate to);
 
+    List<StudyTask> findByUserIdAndStatusAndTaskDateGreaterThanEqual(Long userId, TaskStatus status, LocalDate from);
+
     Optional<StudyTask> findByIdAndUserId(Long id, Long userId);
 
     /** [task_id, gerçekleşen dakika] — göreve bağlı tamamlanmış oturumlardan. */
