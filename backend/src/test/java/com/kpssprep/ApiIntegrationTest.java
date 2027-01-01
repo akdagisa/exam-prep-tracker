@@ -319,13 +319,13 @@ class ApiIntegrationTest {
                 .andExpect(status().isOk());
         postJson("/api/plan/refresh", "{}").andExpect(jsonPath("$.changed").value(false)); // bugün zaten hesaplandı
 
-        // Bir gün geçmiş gibi: planın görevleri ve son yenileme bir gün geriye alınır.
-        jdbc.update("update study_task set task_date = task_date - 1 where auto_planned");
-        jdbc.update("update study_plan set renewed_on = renewed_on - 1");
+        // Bir hafta geçmiş gibi. (Bugün diğer testlerin görevleriyle dolu olabilir; bu yüzden bir gün yetmez.)
+        jdbc.update("update study_task set task_date = task_date - 7 where auto_planned");
+        jdbc.update("update study_plan set renewed_on = renewed_on - 7");
         postJson("/api/plan/refresh", "{}").andExpect(jsonPath("$.changed").value(true));
         postJson("/api/plan/refresh", "{}").andExpect(jsonPath("$.changed").value(false));
         mvc.perform(get("/api/plan")).andExpect(jsonPath("$.change.canUndo").value(true)).andExpect(jsonPath("$.change.lines").isNotEmpty());
-        assertThat(jdbc.queryForObject("select count(*) from study_task where auto_planned and status = 'CARRIED_OVER' and task_date = '2026-12-17'",
+        assertThat(jdbc.queryForObject("select count(*) from study_task where auto_planned and status = 'CARRIED_OVER' and task_date < '2026-12-18'",
                 Integer.class)).isPositive();
 
         postJson("/api/plan/undo", "{}").andExpect(status().isOk()).andExpect(jsonPath("$.change").isEmpty());
